@@ -1,0 +1,7 @@
+target/
+shots/
+*.mp4
+saltgrave_*.png
+saltgrave.cfg
+*.sav
+*.sav.tmp

@@ -1,0 +1,17 @@
+[package]
+name = "war-cli"
+description = "Headless runner for war-rts: run whole wars, benchmarks, reports."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "war"
+path = "src/main.rs"
+
+[dependencies]
+war-core = { path = "../war-core" }
+
+[lints]
+workspace = true
