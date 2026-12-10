@@ -1,0 +1,12 @@
+[package]
+name = "war-core"
+description = "war-rts simulation core: map, orders, battles, turn resolution. std only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>war-rts</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --sea: #1a2a3a;
+    --case: #2e3326;
+    --case-2: #383e2f;
+    --line: #4b5240;
+    --ink: #e8e3d3;
+    --ink-2: #b4ae9c;
+    --signal: #d9a441;
+    --a: #6e9bd1;
+    --b: #c8604b;
+    --danger: #e0644a;
+    --font: "Bahnschrift", "DIN Alternate", "D-DIN", "Roboto Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--sea); color: var(--ink); font: 14px/1.4 var(--font); font-variant-numeric: tabular-nums; }
+  #app { display: grid; grid-template-columns: 1fr 340px; height: 100vh; }
+  #mapwrap { position: relative; overflow: hidden; }
+  canvas#map { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  canvas#map.dragging { cursor: grabbing; }
+
+  /* The turn marker sits on the map like a counter on a board. */
+  #turnplate { position: absolute; top: 14px; left: 14px; display: flex; align-items: stretch; background: var(--case); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 0 #0006; }
+  #turnplate .week { padding: 6px 14px 6px 12px; border-right: 1px solid var(--line); }
+  #turnplate .week b { display: block; font-size: 24px; line-height: 1; letter-spacing: .02em; }
+  #turnplate .week span { color: var(--ink-2); font-size: 12px; }
+  #turnplate button { border: 0; border-radius: 0; background: transparent; color: var(--ink); padding: 0 14px; font: inherit; cursor: pointer; }
+  #turnplate button:hover { background: var(--case-2); }
+  #turnplate button.primary { background: var(--signal); color: #1d1a10; font-weight: 700; font-size: 15px; }
+  #turnplate button.primary:hover { background: #e7b65a; }
+  #turnplate button:disabled { opacity: .5; cursor: wait; }
+
+  #legend { position: absolute; left: 14px; bottom: 12px; color: var(--ink-2); font-size: 12px; background: #1a2a3acc; padding: 6px 10px; border-radius: 4px; }
+  #legend kbd { font: inherit; color: var(--ink); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; background: var(--case); }
+
+  #tip { position: absolute; pointer-events: none; background: var(--case); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; font-size: 13px; min-width: 190px; display: none; box-shadow: 0 3px 10px #0008; }
+  #tip h4 { margin: 0 0 2px; font-size: 15px; }
+  #tip .sub { color: var(--ink-2); margin-bottom: 6px; }
+  #tip .eta { color: var(--signal); font-weight: 700; margin-top: 6px; }
+
+  aside { background: var(--case); border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; }
+  aside section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  aside h2 { font-size: 18px; margin: 0 0 8px; font-weight: 700; }
+  aside h3 { font-size: 15px; margin: 12px 0 6px; font-weight: 700; color: var(--ink); }
+  .muted { color: var(--ink-2); }
+  .grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+  .grid dt { color: var(--ink-2); }
+  .grid dd { margin: 0; text-align: right; }
+  select, input[type=number] { background: var(--case-2); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; font: inherit; padding: 4px 6px; }
+  select { width: 100%; }
+  input[type=range] { width: 100%; accent-color: var(--signal); }
+  button.act { background: var(--case-2); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button.act:hover { border-color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .side .name { font-weight: 700; }
+  .side.a .name { color: var(--a); }
+  .side.b .name { color: var(--b); }
+  .bar { height: 8px; background: #0003; border-radius: 4px; overflow: hidden; margin: 4px 0 2px; }
+  .bar i { display: block; height: 100%; }
+  .side.a .bar i { background: var(--a); }
+  .side.b .bar i { background: var(--b); }
+  .dead { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .battles { list-style: none; margin: 0; padding: 0; }
+  .battles li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; cursor: pointer; border-bottom: 1px dotted var(--line); }
+  .battles li:hover { color: var(--signal); }
+  .comp { display: grid; grid-template-columns: 74px 1fr 64px; align-items: center; gap: 4px 8px; }
+  .comp output { text-align: right; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .warn { color: var(--danger); font-weight: 700; }
+  .hint { color: var(--ink-2); font-size: 13px; margin: 6px 0 0; }
+  svg.spark { width: 100%; height: 44px; display: block; margin-top: 6px; }
+  #overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #1a2a3aee; font-size: 18px; }
+  @media (max-width: 860px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 62vh 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mapwrap">
+    <canvas id="map" aria-label="War map"></canvas>
+    <div id="turnplate">
+      <div class="week"><b id="week">Week 1</b><span id="year">Year 1</span></div>
+      <button class="primary" id="end" title="End turn (Space)">End turn</button>
+      <button id="end5" title="Let five turns pass">+5</button>
+      <button id="end26" title="Let half a year pass">+26</button>
+    </div>
+    <div id="legend"><kbd>Click</kbd> select · <kbd>Right-click</kbd> move there · <kbd>Shift</kbd>+right-click send to the whole region · <kbd>Drag</kbd> pan · <kbd>Wheel</kbd> zoom · <kbd>Space</kbd> end turn</div>
+    <div id="tip"></div>
+    <div id="overlay">Drawing the world…</div>
+  </div>
+  <aside>
+    <section id="nation"></section>
+    <section id="selection"></section>
+    <section id="war"></section>
+  </aside>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
+const TYPES = ["Infantry", "Armor", "Anti-tank"];
+const POLICIES = [["even", "Spread evenly"], ["hold", "Hold where threatened"], ["concentrate", "Concentrate on one point"], ["counter", "Counter their unit types"], ["objectives", "Take what's valuable"]];
+
+let meta, ids, W, H, st;
+let byId = new Map(), bySub = new Map();
+const canvas = $("#map"), ctx = canvas.getContext("2d");
+const off = document.createElement("canvas"), offCtx = off.getContext("2d");
+const view = { x: 0, y: 0, z: 1 };
+let selArmy = null, selSub = null, hoverSub = -1, preview = null, previewKey = "";
+let detach = null, toGarrison = false;
+const pendingRoutes = new Map(); // army id -> {path, eta}
+
+// ---------- data ----------
+async function api(path, method = "GET") {
+  const r = await fetch(path, { method });
+  if (!r.ok) throw new Error((await r.json()).error || r.statusText);
+  return r;
+}
+async function load() {
+  meta = await (await api("/api/meta")).json();
+  W = meta.width; H = meta.height;
+  const buf = new Uint32Array(await (await api("/api/raster")).arrayBuffer());
+  ids = new Uint32Array(W * H);
+  let p = 0;
+  for (let i = 0; i < buf.length; i += 2) { ids.fill(buf[i], p, p + buf[i + 1]); p += buf[i + 1]; }
+  off.width = W; off.height = H;
+  resize();
+  view.z = Math.max(canvas.width / W, canvas.height / H);
+  view.x = (canvas.width - W * view.z) / 2; view.y = (canvas.height - H * view.z) / 2;
+  await refresh();
+  $("#overlay").remove();
+}
+async function refresh(json) {
+  st = json || await (await api("/api/state")).json();
+  byId = new Map(); bySub = new Map();
+  for (const a of st.armies) {
+    byId.set(a[0], a);
+    if (!bySub.has(a[2])) bySub.set(a[2], []);
+    bySub.get(a[2]).push(a);
+  }
+  if (selArmy != null && !byId.has(selArmy)) selArmy = null;
+  if (!st.pending) pendingRoutes.clear();
+  paint(); panel(); draw();
+}
+
+// ---------- map painting ----------
+function paint() {
+  const img = offCtx.createImageData(W, H), d = img.data;
+  const ctrl = st.controller, subs = meta.subs, cols = meta.countries.map(c => c.color);
+  const fought = new Set(st.fought);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x, s = ids[i], o = i * 4;
+      if (s === 0xFFFFFFFF) { d[o] = 26; d[o + 1] = 42; d[o + 2] = 58; d[o + 3] = 255; continue; }
+      let c = cols[ctrl[s]], k = 100;
+      if (subs[s][4] === "mountains") k = 86;
+      const r = ids[y * W + (x + 1) % W], dn = y + 1 < H ? ids[i + W] : s;
+      for (const t of [r, dn]) {
+        if (t === s) continue;
+        if (t === 0xFFFFFFFF || ctrl[t] !== ctrl[s]) k = Math.min(k, 18);
+        else if (subs[t][3] !== subs[s][3]) k = Math.min(k, 50);
+        else k = Math.min(k, 80);
+      }
+      let rr = c[0] * k / 100, gg = c[1] * k / 100, bb = c[2] * k / 100;
+      if (fought.has(s)) { rr = rr * .6 + 220 * .4; gg = gg * .6 + 120 * .4; bb = bb * .6 + 60 * .4; }
+      d[o] = rr; d[o + 1] = gg; d[o + 2] = bb; d[o + 3] = 255;
+    }
+  }
+  offCtx.putImageData(img, 0, 0);
+}
+
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+}
+const dpr = () => window.devicePixelRatio || 1;
+function toMap(sx, sy) {
+  const x = (sx * dpr() - view.x) / view.z, y = (sy * dpr() - view.y) / view.z;
+  return [((Math.floor(x) % W) + W) % W, Math.floor(y)];
+}
+function subAt(sx, sy) {
+  const [x, y] = toMap(sx, sy);
+  if (y < 0 || y >= H) return -1;
+  const s = ids[y * W + x];
+  return s === 0xFFFFFFFF ? -1 : s;
+}
+// Screen position of a sub-region's city, picking the copy of the wrapped map nearest `nearX`.
+function cityXY(s, nearX) {
+  const sub = meta.subs[s];
+  let x = view.x + (sub[1] + .5) * view.z;
+  const span = W * view.z;
+  if (nearX != null) { while (x - nearX > span / 2) x -= span; while (nearX - x > span / 2) x += span; }
+  return [x, view.y + (sub[2] + .5) * view.z];
+}
+
+// ---------- drawing ----------
+function draw() {
+  if (!st) return;
+  const cw = canvas.width, ch = canvas.height, z = view.z, s = dpr();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#1a2a3a"; ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = z < 2;
+  const span = W * z;
+  let x0 = view.x % span; if (x0 > 0) x0 -= span;
+  for (let x = x0; x < cw; x += span) ctx.drawImage(off, x, view.y, span, H * z);
+
+  const copies = [];
+  for (let x = x0; x < cw; x += span) copies.push(x - view.x);
+  const visible = (x, y, m = 40) => x > -m && x < cw + m && y > -m && y < ch + m;
+
+  // Battles this turn.
+  ctx.lineWidth = 2 * s; ctx.strokeStyle = "#ffd9a0";
+  const r = Math.max(3, Math.min(9, z * 1.2)) * s;
+  for (const b of st.fought) for (const dx of copies) {
+    let [x, y] = cityXY(b); x += dx;
+    if (!visible(x, y)) continue;
+    ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+  }
+
+  // Routes: the selected army, preview, and queued orders.
+  const route = (from, path, color, dash, eta) => {
+    for (const dx of copies) {
+      let [px, py] = cityXY(from); px += dx;
+      ctx.beginPath(); ctx.moveTo(px, py);
+      for (const p of path) { const [x, y] = cityXY(p, px); ctx.lineTo(x, y); px = x; py = y; }
+      ctx.setLineDash(dash.map(v => v * s)); ctx.strokeStyle = color; ctx.lineWidth = 2.5 * s; ctx.stroke(); ctx.setLineDash([]);
+      if (eta != null && path.length) {
+        ctx.font = `700 ${13 * s}px ${getComputedStyle(document.body).fontFamily}`;
+        const label = eta === 1 ? "1 turn" : eta + " turns";
+        const w = ctx.measureText(label).width + 10 * s;
+        ctx.fillStyle = "#1d1a10"; ctx.fillRect(px + 8 * s, py - 10 * s, w, 20 * s);
+        ctx.fillStyle = color; ctx.fillText(label, px + 13 * s, py + 5 * s);
+      }
+    }
+  };
+  for (const a of st.armies) if (a[1] === st.player && a[8] && a[8].length && a[0] !== selArmy) route(a[2], a[8], "#d9a44188", [2, 4], null);
+  for (const [id, pr] of pendingRoutes) { const a = byId.get(id); if (a && pr.path) route(a[2], pr.path, "#d9a441", [6, 4], pr.eta); }
+  const sa = selArmy != null ? byId.get(selArmy) : null;
+  if (sa && sa[8] && sa[8].length && !pendingRoutes.has(sa[0])) route(sa[2], sa[8], "#e8e3d3", [], sa[9]);
+  if (sa && preview && preview.path) route(sa[2], preview.path, "#ffffffaa", [3, 3], preview.eta);
+
+  // Counters. Zoomed out: one counter per country per region (its army group), at the
+  // region's capital. Zoomed in: every army, and garrisons too.
+  if (z < 3) {
+    const groups = new Map();
+    for (const a of st.armies) {
+      if (a[0] === selArmy) continue;
+      const reg = meta.subs[a[2]][3], key = reg * 64 + a[1];
+      let g = groups.get(key);
+      if (!g) groups.set(key, g = [-1, a[1], meta.regions[reg].capital, 0, 0, 0, 0]);
+      g[3] += a[3]; g[4] += a[4]; g[5] += a[5];
+    }
+    const minShown = z < 1.5 ? 20000 : 4000;
+    for (const g of groups.values()) {
+      if (g[3] + g[4] + g[5] < minShown && g[1] !== st.player) continue;
+      for (const dx of copies) {
+        let [x, y] = cityXY(g[2]); x += dx;
+        if (visible(x, y)) counter(g, x, y, false, z >= 1.5 || g[1] === st.player);
+      }
+    }
+    if (sa) { const [x, y] = cityXY(sa[2]); for (const dx of copies) counter(sa, x + dx, y, sa[6], true); }
+  } else {
+    // One counter per country per sub-region (a stack), the selected army on top.
+    for (const [sub, list] of bySub) {
+      const stacks = new Map();
+      for (const a of list) {
+        if (a[0] === selArmy) continue;
+        let g = stacks.get(a[1]);
+        if (!g) stacks.set(a[1], g = [-1, a[1], sub, 0, 0, 0, 1, null, 0]);
+        g[3] += a[3]; g[4] += a[4]; g[5] += a[5];
+        if (!a[6]) g[6] = 0;
+        g[8]++;
+      }
+      for (const dx of copies) {
+        let [x, y] = cityXY(sub); x += dx;
+        if (!visible(x, y)) continue;
+        let k = 0;
+        for (const g of stacks.values()) {
+          const ox = x + k * 7 * s, oy = y - k * 7 * s;
+          if (g[8] > 1) counter(g, ox + 3 * s, oy - 3 * s, g[6], false);
+          counter(g, ox, oy, g[6], true);
+          k++;
+        }
+        if (sa && sa[2] === sub) counter(sa, x + k * 7 * s, y - k * 7 * s, sa[6], true);
+      }
+    }
+  }
+}
+
+// A wargame counter: country colour, NATO-ish symbol for the main arm, strength below.
+function counter(a, x, y, garrison, label) {
+  const s = dpr(), mine = a[1] === st.player, sel = a[0] === selArmy;
+  const w = (garrison ? 18 : 24) * s, h = (garrison ? 12 : 16) * s;
+  const c = meta.countries[a[1]].color;
+  ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+  ctx.strokeStyle = sel ? "#ffffff" : "#10140c"; ctx.lineWidth = (sel ? 2.5 : 1.2) * s;
+  ctx.fillRect(x - w / 2, y - h / 2, w, h); ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+  const t = [a[3], a[4], a[5]], main = t.indexOf(Math.max(...t));
+  ctx.strokeStyle = "#10140c"; ctx.lineWidth = 1.2 * s;
+  const ix = w * .28, iy = h * .26;
+  ctx.beginPath();
+  if (main === 0) { ctx.moveTo(x - ix, y - iy); ctx.lineTo(x + ix, y + iy); ctx.moveTo(x + ix, y - iy); ctx.lineTo(x - ix, y + iy); }
+  else if (main === 1) { ctx.ellipse(x, y, ix, iy, 0, 0, Math.PI * 2); }
+  else { ctx.moveTo(x - ix, y + iy); ctx.lineTo(x, y - iy); ctx.lineTo(x + ix, y + iy); }
+  ctx.stroke();
+  if (garrison) { ctx.fillStyle = "#10140c"; ctx.fillRect(x - w / 2, y + h / 2 - 2 * s, w, 2 * s); }
+  if (label && (!garrison || mine || sel || view.z >= 6)) {
+    const n = fmt(a[3] + a[4] + a[5]);
+    ctx.font = `700 ${11 * s}px ${getComputedStyle(document.body).fontFamily}`;
+    const tw = ctx.measureText(n).width;
+    ctx.fillStyle = "#10140ccc"; ctx.fillRect(x - tw / 2 - 3 * s, y + h / 2 + 1 * s, tw + 6 * s, 13 * s);
+    ctx.fillStyle = mine ? "#d9a441" : "#e8e3d3"; ctx.fillText(n, x - tw / 2, y + h / 2 + 11 * s);
+  }
+}
+
+// ---------- panel ----------
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const cname = c => esc(meta.countries[c].name);
+const aname = a => a === 0 ? "Alliance A" : "Alliance B";
+function panel() {
+  $("#week").textContent = "Week " + (st.turn % 52 + 1);
+  $("#year").textContent = "Year " + (Math.floor(st.turn / 52) + 1) + (st.pending ? ` · ${st.pending} orders queued` : "");
+  for (const b of ["#end", "#end5", "#end26"]) $(b).disabled = st.winner >= 0;
+
+  // Nation
+  const p = st.player, opts = [0, 1].map(al => `<optgroup label="${aname(al)}">` +
+    meta.countries.map((c, i) => c.alliance === al ? `<option value="${i}" ${i === p ? "selected" : ""}>${esc(c.name)}${st.countries[i].alive ? "" : " (fallen)"}</option>` : "").join("") + "</optgroup>").join("");
+  let h = `<h2>Your country</h2><select id="who"><option value="-1" ${p < 0 ? "selected" : ""}>Watch — the AI plays every country</option>${opts}</select>`;
+  if (p >= 0) {
+    const c = st.countries[p], t = c.troops;
+    h += `<dl class="grid" style="margin-top:10px">
+      <dt>Army</dt><dd>${fmt(t[0] + t[1] + t[2])}</dd>
+      <dt class="muted">&nbsp;infantry / armor / AT</dt><dd class="muted">${fmt(t[0])} / ${fmt(t[1])} / ${fmt(t[2])}</dd>
+      <dt>Manpower ready</dt><dd>${fmt(c.manpower)}</dd>
+      <dt>Recruited last turn</dt><dd>${fmt(c.recruited)}</dd>
+      <dt>Factories</dt><dd>${fmt(c.factory)} / turn</dd>
+      <dt>Steel</dt><dd>${fmt(c.stock[0])} <span class="muted">+${fmt(c.income[0])}</span></dd>
+      <dt>Oil</dt><dd>${fmt(c.stock[1])} <span class="muted">+${fmt(c.income[1])}</span></dd>
+      <dt>Food</dt><dd>${fmt(c.stock[2])} <span class="muted">+${fmt(c.income[2])}</span></dd>
+      <dt>Regions held</dt><dd>${c.regions}</dd>
+      <dt>Dead</dt><dd>${fmt(c.dead)}</dd></dl>`;
+    h += `<label class="row"><input type="checkbox" id="auto" ${st.auto ? "checked" : ""}> AI runs my war when I give no orders</label>`;
+    if (c.food_short) h += `<p class="warn">Not enough food: the army is starving.</p>`;
+    if (c.cut_off) h += `<p class="warn">${c.cut_off} of your sub-regions are cut off from the capital and produce nothing.</p>`;
+    if (!c.alive) h += `<p class="warn">${cname(p)} has fallen.</p>`;
+  } else h += `<p class="hint">Pick a country to give orders. Until then, End turn lets the AI play everyone.</p>`;
+  $("#nation").innerHTML = h;
+  if ($("#auto")) $("#auto").onchange = async e => { await refresh(await (await api("/api/auto?on=" + (e.target.checked ? 1 : 0), "POST")).json()); };
+  $("#who").onchange = async e => { selArmy = null; pendingRoutes.clear(); await refresh(await (await api("/api/play_as?country=" + e.target.value, "POST")).json()); };
+
+  selectionPanel();
+
+  // War
+  const war = st.war, pr = st.pressure;
+  const side = al => `<div class="side ${al ? "b" : "a"}"><div class="name">${aname(al)}</div>
+    <div class="bar"><i style="width:${Math.min(100, pr[al])}%"></i></div><div class="muted">${pr[al]}% toward surrender</div></div>`;
+  let wh = `<h2>The war</h2>`;
+  if (st.winner >= 0) wh += `<p class="warn">The war is over. ${aname(st.winner)} won.</p>`;
+  wh += `<div class="dead">${fmt(war.dead)}</div><div class="muted">dead · ${fmt(war.battle)} in battle, ${fmt(war.encircled)} encircled, ${fmt(war.isolation)} cut off, ${fmt(war.starvation)} starved</div>`;
+  wh += spark(st.history);
+  wh += `<div class="sides" style="margin-top:10px">${side(0)}${side(1)}</div>`;
+  if (st.last) {
+    wh += `<h3>Last turn</h3><p class="muted" style="margin:0 0 6px">${st.last.battles} battles, ${fmt(st.last.dead)} dead, ${st.last.captured} sub-regions and ${st.last.regions} regions changed hands.</p><ul class="battles">` +
+      st.last.biggest.map(b => `<li data-sub="${b.sub}"><span>${esc(meta.subs[b.sub][0])}</span><span class="muted">${fmt(b.units)} fought, ${fmt(b.dead)} dead</span></li>`).join("") + "</ul>";
+  }
+  $("#war").innerHTML = wh;
+  for (const li of document.querySelectorAll(".battles li")) li.onclick = () => centerOn(+li.dataset.sub);
+}
+
+function spark(hist) {
+  if (hist.length < 2) return "";
+  const max = Math.max(...hist), n = hist.length;
+  const pts = hist.map((v, i) => `${(i / (n - 1) * 300).toFixed(1)},${(44 - v / max * 40).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 300 44" preserveAspectRatio="none" aria-label="Dead over time"><polyline points="${pts}" fill="none" stroke="#d9a441" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function subInfo(s) {
+  const d = meta.subs[s], reg = meta.regions[d[3]], ctl = st.controller[s];
+  const here = (bySub.get(s) || []);
+  const tot = al => here.filter(a => meta.countries[a[1]].alliance === al).reduce((n, a) => n + a[3] + a[4] + a[5], 0);
+  let h = `<h4>${esc(d[0])}</h4><div class="sub">${esc(reg.name)}, held by ${cname(ctl)}${d[12] !== ctl ? ` (core: ${cname(d[12])})` : ""}</div>
+    <dl class="grid"><dt>Terrain</dt><dd>${d[4]}${d[10] ? `, fort ${d[10]}` : ""}${d[11] ? ", fortress" : ""}</dd>
+    <dt>People</dt><dd>${fmt(d[5] * 1000)}</dd><dt>Factories</dt><dd>${d[6]}</dd>
+    <dt>Steel / oil / food</dt><dd>${d[7]} / ${d[8]} / ${d[9]}</dd>`;
+  if (st.damage[s]) h += `<dt>War damage</dt><dd>${st.damage[s]}%</dd>`;
+  const a = tot(0), b = tot(1);
+  if (a) h += `<dt style="color:var(--a)">Alliance A troops</dt><dd>${fmt(a)}</dd>`;
+  if (b) h += `<dt style="color:var(--b)">Alliance B troops</dt><dd>${fmt(b)}</dd>`;
+  return h + "</dl>";
+}
+
+function selectionPanel() {
+  const el = $("#selection");
+  const a = selArmy != null ? byId.get(selArmy) : null;
+  if (!a) {
+    el.innerHTML = selSub != null ? `<h2>Sub-region</h2>${subInfo(selSub)}${regionOrderUI(meta.subs[selSub][3])}` :
+      `<h2>Orders</h2><p class="hint">Click one of your counters to select an army, then right-click where it should go. Hold Shift to send it to the whole region; it spreads out there according to that region's order.</p>`;
+    bindRegionOrder();
+    return;
+  }
+  const t = [a[3], a[4], a[5]], total = t[0] + t[1] + t[2], mine = a[1] === st.player;
+  if (!detach || detach.id !== a[0]) detach = { id: a[0], t: t.slice() };
+  const goal = a[7] ? (a[7].sub != null ? esc(meta.subs[a[7].sub][0]) : "region " + esc(meta.regions[a[7].region].name)) : null;
+  let h = `<h2>${a[6] ? "Garrison" : "Army"} of ${cname(a[1])}</h2>
+    <p class="muted" style="margin:0 0 8px">At ${esc(meta.subs[a[2]][0])}. ${fmt(total)} men.${goal ? ` Marching to ${goal}, ${a[9] === 1 ? "1 turn" : a[9] + " turns"} left.` : a[6] ? " Holds this sub-region." : " Waiting for orders."}</p>`;
+  if (mine) {
+    h += `<h3>Send</h3><div class="comp">` + TYPES.map((n, i) => `<label for="d${i}">${n}</label><input type="range" id="d${i}" min="0" max="${t[i]}" value="${detach.t[i]}"><output id="o${i}">${fmt(detach.t[i])}</output>`).join("") + `</div>
+      <div class="row"><button class="act" id="all">All</button><button class="act" id="half">Half</button>
+      <label><input type="checkbox" id="garr" ${toGarrison ? "checked" : ""}> Garrison on arrival</label></div>
+      <p class="hint">Right-click a sub-region to send these troops. Tanks alone move fastest; anti-tank guns set the slowest pace.</p>`;
+    if (!a[6]) h += `<div class="row"><button class="act" id="halt">Halt</button></div>`;
+  }
+  el.innerHTML = h;
+  if (!mine) return;
+  TYPES.forEach((_, i) => {
+    $("#d" + i).oninput = e => { detach.t[i] = +e.target.value; $("#o" + i).textContent = fmt(detach.t[i]); previewKey = ""; };
+  });
+  $("#all").onclick = () => { detach.t = t.slice(); selectionPanel(); };
+  $("#half").onclick = () => { detach.t = t.map(x => Math.floor(x / 2)); selectionPanel(); };
+  $("#garr").onchange = e => { toGarrison = e.target.checked; };
+  if ($("#halt")) $("#halt").onclick = () => order(`kind=halt&army=${a[0]}`, a[0], null);
+}
+
+function regionOrderUI(r) {
+  if (st.player < 0) return "";
+  return `<h3>Region order for ${esc(meta.regions[r].name)}</h3>
+    <select id="policy" data-region="${r}">${POLICIES.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select>
+    <p class="hint">Armies you send to this region spread over its sub-regions this way.</p>`;
+}
+function bindRegionOrder() {
+  const p = $("#policy");
+  if (p) p.onchange = () => order(`kind=region_order&region=${p.dataset.region}&policy=${p.value}`, null, null);
+}
+
+// ---------- orders ----------
+async function order(qs, armyId, route) {
+  try {
+    const r = await (await api("/api/order?" + qs, "POST")).json();
+    st.pending = r.pending;
+    if (armyId != null) { if (route) pendingRoutes.set(armyId, route); else pendingRoutes.delete(armyId); }
+    panel(); draw();
+  } catch (e) { flash(e.message); }
+}
+function destQS(sub, region) { return region ? `region=${meta.subs[sub][3]}` : `sub=${sub}`; }
+async function sendTo(sub, region) {
+  const a = byId.get(selArmy);
+  if (!a || a[1] !== st.player) return;
+  const t = detach && detach.id === a[0] ? detach.t : [a[3], a[4], a[5]];
+  if (t[0] + t[1] + t[2] === 0) return flash("Choose some troops to send.");
+  const all = t[0] === a[3] && t[1] === a[4] && t[2] === a[5];
+  const g = toGarrison ? "&garrison=1" : "";
+  const dest = destQS(sub, region);
+  const route = await (await api(`/api/route?army=${a[0]}&${dest}&inf=${t[0]}&arm=${t[1]}&at=${t[2]}`)).json();
+  if (!route.path) return flash("No way to get there.");
+  if (all) await order(`kind=move&army=${a[0]}&${dest}${g}`, a[0], route);
+  else {
+    await order(`kind=detach&army=${a[0]}&${dest}&inf=${t[0]}&arm=${t[1]}&at=${t[2]}${g}`, null, null);
+    pendingRoutes.set("d" + a[0] + "-" + st.pending, route);
+    // Draw detachment routes from the parent's position.
+    byId.set("d" + a[0] + "-" + st.pending, a);
+    draw();
+  }
+}
+async function endTurn(n = 1) {
+  for (const b of ["#end", "#end5", "#end26"]) $(b).disabled = true;
+  try {
+    const json = await (await api("/api/end_turn?turns=" + n, "POST")).json();
+    pendingRoutes.clear(); preview = null; previewKey = "";
+    await refresh(json);
+  } catch (e) { flash(e.message); panel(); }
+}
+function flash(msg) {
+  const tip = $("#tip");
+  tip.innerHTML = `<div class="warn">${esc(msg)}</div>`; tip.style.display = "block";
+  setTimeout(() => { if (tip.innerHTML.includes(esc(msg))) tip.style.display = "none"; }, 2000);
+}
+function centerOn(s) {
+  const d = meta.subs[s], cw = canvas.width, ch = canvas.height;
+  view.z = Math.max(view.z, 6);
+  view.x = cw / 2 - (d[1] + .5) * view.z; view.y = ch / 2 - (d[2] + .5) * view.z;
+  selSub = s; selArmy = null; selectionPanel(); draw();
+}
+
+// ---------- input ----------
+let drag = null;
+canvas.addEventListener("mousedown", e => { if (e.button === 0) drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; });
+window.addEventListener("mouseup", e => {
+  if (e.button !== 0 || !drag) return;
+  const moved = drag.moved; drag = null; canvas.classList.remove("dragging");
+  if (moved) return;
+  const r = canvas.getBoundingClientRect(), s = subAt(e.clientX - r.left, e.clientY - r.top);
+  if (s < 0) { selArmy = null; selSub = null; selectionPanel(); draw(); return; }
+  const here = (bySub.get(s) || []).filter(a => a[1] === st.player);
+  const fieldFirst = here.filter(a => !a[6]).concat(here.filter(a => a[6]));
+  if (fieldFirst.length) {
+    const k = fieldFirst.findIndex(a => a[0] === selArmy);
+    selArmy = fieldFirst[(k + 1) % fieldFirst.length][0]; selSub = s;
+  } else {
+    const any = bySub.get(s) || [];
+    selArmy = null; selSub = s;
+    if (any.length && st.player < 0) selArmy = any[0][0];
+  }
+  preview = null; previewKey = ""; selectionPanel(); draw();
+});
+window.addEventListener("mousemove", e => {
+  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; canvas.classList.add("dragging"); }
+    view.x = drag.vx + dx * dpr(); view.y = drag.vy + dy * dpr(); draw(); return;
+  }
+  if (e.target !== canvas) return;
+  const s = subAt(mx, my), tip = $("#tip");
+  if (s !== hoverSub) {
+    hoverSub = s;
+    if (s < 0) { tip.style.display = "none"; return; }
+    tip.innerHTML = subInfo(s) + `<div class="eta" id="tipeta"></div>`;
+    tip.style.display = "block";
+    routePreview(s, e.shiftKey);
+  }
+  if (s >= 0) {
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.min(mx + 16, r.width - tw - 8) + "px";
+    tip.style.top = Math.min(my + 16, r.height - th - 8) + "px";
+  }
+});
+async function routePreview(s, region) {
+  const a = selArmy != null ? byId.get(selArmy) : null;
+  if (!a || a[1] !== st.player) { preview = null; return; }
+  const t = detach && detach.id === a[0] ? detach.t : [a[3], a[4], a[5]];
+  const key = `${a[0]}:${s}:${region}:${t}`;
+  if (key === previewKey) return;
+  previewKey = key;
+  const r = await (await api(`/api/route?army=${a[0]}&${destQS(s, region)}&inf=${t[0]}&arm=${t[1]}&at=${t[2]}`)).json();
+  if (previewKey !== key) return;
+  preview = r;
+  const el = $("#tipeta");
+  if (el) el.textContent = r.path ? (r.eta === 0 ? "Already there" : `${r.eta === 1 ? "1 turn" : r.eta + " turns"} to get there${region ? " (whole region)" : ""}`) : "No way to get there";
+  draw();
+}
+canvas.addEventListener("mouseleave", () => { hoverSub = -1; $("#tip").style.display = "none"; });
+canvas.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect(), s = subAt(e.clientX - r.left, e.clientY - r.top);
+  if (s >= 0 && selArmy != null) sendTo(s, e.shiftKey);
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect(), mx = (e.clientX - r.left) * dpr(), my = (e.clientY - r.top) * dpr();
+  const k = Math.exp(-e.deltaY * 0.0015), nz = Math.min(40, Math.max(canvas.height / H * 0.9, view.z * k));
+  view.x = mx - (mx - view.x) * nz / view.z; view.y = my - (my - view.y) * nz / view.z; view.z = nz;
+  draw();
+}, { passive: false });
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); endTurn(1); }
+  if (e.code === "Escape") { selArmy = null; selSub = null; preview = null; selectionPanel(); draw(); }
+});
+window.addEventListener("resize", () => { resize(); draw(); });
+$("#end").onclick = () => endTurn(1);
+$("#end5").onclick = () => endTurn(5);
+$("#end26").onclick = () => endTurn(26);
+load().catch(e => { $("#overlay").textContent = "Couldn't load the map: " + e.message; });
+</script>
+</body>
+</html>

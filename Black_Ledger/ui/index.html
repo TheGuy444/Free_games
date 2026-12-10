@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Black Ledger</title>
+<style>
+/* VOICE  occasion: a slow, serious political drama played at a desk
+   IDEA   the Director's war room: a painted paper map with files laid on top of it
+   PICTURE the map of the fictional world, coloured by allegiance, under every panel
+   COLOUR sage sea, ochre and olive land, rust for the rival bloc, cream paper, charcoal and brass controls
+   TYPE   Georgia / Times serif for everything; spaced capitals for map lettering only
+   LAYOUT map full screen; status chips top left; round rail right; paper panel centre; dialogue dark at bottom */
+:root{--sea:#8fa48c;--sea2:#7f9680;--paper:#efe6cf;--paper2:#e4d8bb;--ink:#22201b;--ink2:#5b5446;--char:#1e1d1b;--char2:#2b2a27;--brass:#c8a659;--brass2:#8a7038;--rust:#b2553a;--olive:#7d8a3c;--ochre:#d0a24f;--clean:#2f5d7c;--dirty:#9e2a1e;--good:#4f7a3a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--sea);color:var(--ink);font:17px/1.5 Georgia,"Times New Roman",serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+#map{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;top:12px;left:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;right:92px;z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.top.many{gap:7px}.top.many .chip{padding:4px 9px 5px}.top.many .chip small{letter-spacing:.14em;font-size:10px}.top.many .chip b{font-size:15px}
+.seal{width:76px;height:76px;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.chip{background:var(--char);color:#efe6cf;border:2px solid var(--brass2);border-radius:6px;padding:4px 12px 5px;text-align:center;line-height:1.1;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.chip small{display:block;font-size:11px;letter-spacing:.25em;color:#cdbf9c;text-transform:uppercase}
+.chip b{font-size:17px;letter-spacing:.06em;text-transform:uppercase}
+.chip.paper{background:var(--paper);color:var(--ink);border-color:var(--char)}
+.chip.paper small{color:var(--ink2)}
+.chip.warn b{color:#e8a23a}.chip.bad b{color:#ff7a5c}.chip.paper.bad b{color:var(--dirty)}
+.meter{display:flex;gap:3px;margin-top:3px;justify-content:center}
+.meter i{width:7px;height:7px;border-radius:50%;background:#555048}
+.meter i.on{background:var(--brass)}
+.rail{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:5}
+.rb{position:relative;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3b3a36,#141413);border:3px solid var(--brass2);display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.45),inset 0 0 0 2px #000}
+.rb svg{width:28px;height:28px;fill:none;stroke:#efe6cf;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rb:hover,.rb:focus-visible{border-color:var(--brass);outline:none}
+.rb[aria-pressed=true]{border-color:#f0d58c;box-shadow:0 0 0 3px rgba(240,213,140,.35),0 3px 8px rgba(0,0,0,.45)}
+.badge{position:absolute;right:-4px;bottom:-4px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--paper);color:var(--ink);border:2px solid var(--char);font-size:13px;font-weight:700;display:grid;place-items:center}
+.badge.hot{background:var(--dirty);color:#fff}
+.endbtn{width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f6eed8,#d9c99f);border:4px solid var(--char);box-shadow:0 4px 10px rgba(0,0,0,.45);display:grid;place-items:center;text-align:center;line-height:1.05;margin-top:6px;align-self:center;right:-17px;position:relative}
+.endbtn b{font-size:30px;display:block}.endbtn span{font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.endbtn:hover,.endbtn:focus-visible{border-color:var(--brass2);outline:none}
+.me{position:fixed;left:12px;bottom:12px;width:132px;z-index:4;background:var(--char);padding:6px;border:2px solid var(--brass2);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.me svg{display:block;width:100%;height:auto}
+.me div{color:#efe6cf;font-size:12px;text-align:center;padding-top:4px;letter-spacing:.08em}
+.method{position:fixed;left:156px;bottom:14px;z-index:4;background:var(--char);color:#efe6cf;border:2px solid var(--brass2);border-radius:6px;padding:8px 12px;width:250px;font-size:12px}
+.method .bar{position:relative;height:8px;margin:8px 0 4px;background:linear-gradient(90deg,var(--clean),#6d675b 50%,var(--dirty));border-radius:4px}
+.method .pin{position:absolute;top:-5px;width:4px;height:18px;background:#f4e7bf;border-radius:2px;transform:translateX(-2px);box-shadow:0 0 0 1px #000}
+.method .ends{display:flex;justify-content:space-between;color:#cdbf9c}
+.panel{position:fixed;z-index:6;top:96px;bottom:16px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 200px));background:var(--char);border:3px solid #000;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.tabs{display:flex;gap:8px;padding:10px 54px 10px 12px;flex-wrap:wrap}
+.tab{background:var(--paper2);border:2px solid #000;border-radius:7px;padding:3px 12px;font-weight:700;font-size:15px}
+.tab[aria-selected=true]{background:var(--paper);box-shadow:0 0 0 2px var(--brass)}
+.close{position:absolute;right:8px;top:7px;width:38px;height:38px;border-radius:50%;background:#111;border:2px solid #efe6cf;color:#efe6cf;font-size:22px;line-height:1}
+.sheet{flex:1;overflow:auto;background:var(--paper);margin:0 8px 8px;padding:22px clamp(16px,5vw,48px) 32px;background-image:linear-gradient(rgba(120,95,40,.05) 1px,transparent 1px);background-size:100% 28px}
+.mast{text-align:center;border-bottom:3px double var(--ink);padding-bottom:8px;margin-bottom:18px}
+.mast h1{margin:0;font-size:clamp(30px,6vw,52px);line-height:1.05;letter-spacing:-.01em}
+.mast p{margin:2px 0 0;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--ink2)}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;text-transform:uppercase;letter-spacing:.02em;text-align:center;text-wrap:balance}
+h3{font-size:21px;margin:0;line-height:1.2}
+.kicker{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink2)}
+.lede{font-style:italic;margin:6px 0 12px}
+.card{border-top:1px solid var(--ink);padding:16px 0 20px;position:relative}
+.stamp{position:absolute;right:0;top:14px;border:2px solid var(--dirty);color:var(--dirty);padding:1px 8px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;transform:rotate(4deg);font-weight:700}
+.ap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.opt{text-align:left;background:#f7f1e1;border:2px solid #b9ab88;border-radius:6px;padding:10px 12px;line-height:1.35}
+.opt small{display:block;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:3px}
+.opt.c small{color:var(--clean)}.opt.d small{color:var(--dirty)}
+.opt[aria-pressed=true].c{border-color:var(--clean);box-shadow:inset 0 0 0 1px var(--clean);background:#eaf0f1}
+.opt[aria-pressed=true].d{border-color:var(--dirty);box-shadow:inset 0 0 0 1px var(--dirty);background:#f6e6df}
+.teams{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.tm{background:#f7f1e1;border:2px solid #b9ab88;border-radius:20px;padding:4px 12px;font-size:14px;line-height:1.25;text-align:left}
+.tm b{font-size:15px}.tm em{font-style:normal;color:var(--ink2)}
+.tm[aria-pressed=true]{background:var(--char);color:#efe6cf;border-color:var(--char)}
+.tm[aria-pressed=true] em{color:#cdbf9c}
+.tm:disabled{opacity:.45;cursor:default}
+.go{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.auth{background:var(--char);color:#efe6cf;border:2px solid #000;border-radius:6px;padding:9px 18px;font-weight:700;letter-spacing:.04em}
+.auth:disabled{opacity:.4;cursor:default}
+.odds{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.odds small{font-size:13px;font-weight:400;color:var(--ink2)}
+.note{font-size:14px;color:var(--ink2)}
+.row{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #c8b993;padding:8px 0}
+.prog{height:12px;background:#d8cba8;border:1px solid var(--ink);margin:6px 0 4px;position:relative}
+.prog i{position:absolute;inset:0 auto 0 0;background:var(--dirty)}
+.ladder{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.rung{width:100%;text-align:left;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start;background:var(--char);color:#efe6cf;border:2px solid #000;border-radius:6px;padding:10px 12px;line-height:1.3}
+.rung .n{font-weight:700;color:var(--brass);font-size:20px}
+.rung small{display:block;color:#cdbf9c;font-size:13px;margin-top:2px}
+.rung:disabled{opacity:.5;cursor:default}
+.rung.red{background:#121110}
+.rung.red span:last-child{color:transparent;background:#000;border-radius:2px;user-select:none}
+.rung.clean{background:#f7f1e1;color:var(--ink);border-color:var(--clean)}
+.rung.clean small{color:var(--ink2)}
+.pips{letter-spacing:2px;color:var(--brass2)}
+.file{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;border-top:1px solid var(--ink);padding:14px 0}
+.file svg{width:72px;height:90px;border:2px solid var(--char)}
+.stat{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.sb{height:8px;background:#d8cba8;border:1px solid #8c7d5b}
+.sb i{display:block;height:100%;background:var(--ink2)}
+.sb.mood i{background:linear-gradient(90deg,var(--dirty),#c8a659 50%,var(--good))}
+.member .grand .mini{flex:1 1 150px;text-align:left}
+.log li{margin:0 0 8px}.log li.dirty{color:var(--dirty)}.log li.clean{color:var(--clean)}
+.log{padding-left:1.1em}
+.dlg{position:fixed;z-index:8;left:50%;bottom:16px;transform:translateX(-50%);width:min(880px,calc(100% - 24px));background:rgba(22,21,19,.97);color:#efe6cf;border:2px solid var(--brass2);box-shadow:0 10px 40px rgba(0,0,0,.6);display:grid;grid-template-columns:170px minmax(0,1fr);gap:20px;padding:18px 22px 20px}
+.dlg .pt{border:3px solid var(--brass2);background:#000;align-self:start}
+.dlg .pt svg{display:block;width:100%;height:auto}
+.dlg .who{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);margin-top:6px;text-align:center}
+.dlg .whor{font-size:12px;color:#bfb293;text-align:center}
+.dlg h3{color:#f4e7bf;margin-bottom:8px}
+.dlg .body{font-style:italic;font-size:18px;line-height:1.55;margin:0 0 14px;color:#e9dfc6}
+.choices{display:grid;gap:8px}
+.choice{text-align:left;background:#2b2a27;border:1px solid #6c5e3a;border-radius:4px;padding:10px 14px;color:#efe6cf}
+.choice:hover,.choice:focus-visible{background:#3a3833;border-color:var(--brass);outline:none}
+.choice b{color:var(--brass);margin-right:8px}
+.veil{position:fixed;inset:0;z-index:7;background:rgba(10,10,8,.35)}
+.veil+.panel{z-index:8}
+.toast{position:fixed;z-index:9;top:16px;left:50%;transform:translateX(-50%);background:var(--dirty);color:#fff;padding:8px 16px;border-radius:6px;font-size:15px}
+.rep{border-top:1px solid var(--ink);padding:10px 0}
+.rep h3{font-size:18px}.rep.good h3{color:var(--good)}.rep.bad h3{color:var(--dirty)}
+.rep p{margin:4px 0 0}
+.tip{position:fixed;z-index:5;pointer-events:none;background:var(--paper);border:2px solid var(--char);border-radius:6px;padding:8px 12px;max-width:280px;font-size:14px;line-height:1.35;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.tip b{font-size:16px}.tip .note{font-size:13px}
+.legend{position:fixed;z-index:4;left:450px;right:110px;bottom:16px;background:rgba(30,29,27,.92);color:#efe6cf;border:2px solid var(--brass2);border-radius:6px;padding:8px 14px;font-size:13px;display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.grand{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.mini{font:inherit;font-size:14px;background:var(--char);color:#efe6cf;border:1px solid var(--brass2);border-radius:4px;padding:6px 10px;cursor:pointer}.mini small{display:block;color:#cdbf9c;font-size:11px}.mini:disabled{opacity:.45;cursor:default}
+.sb.ev i{background:var(--dirty)}
+@media(max-height:880px){.rail{gap:8px}.rb{width:50px;height:50px}.rb svg{width:24px;height:24px}.endbtn{width:80px;height:80px}}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.fchip{display:inline-flex;gap:8px;align-items:center;background:var(--char);color:#efe6cf;border-radius:16px;padding:3px 12px;font-size:14px;margin-bottom:10px}
+.fchip button{background:none;border:0;color:var(--brass);text-decoration:underline;padding:0}
+.deed{border-top:1px solid #c8b993;padding:8px 0;font-size:15px}
+.deed.good b{color:var(--good)}.deed.bad b{color:var(--dirty)}
+@media(max-width:820px){.legend{display:none}}@media(max-width:1100px){.legend span:last-child{display:none}}
+.title{position:fixed;inset:0;z-index:9;overflow:auto;background:rgba(18,17,15,.72);display:grid;place-items:start center;padding:24px 16px}
+.title .sheet{flex:none;max-width:900px;width:100%;margin:0;border:3px solid #000;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0 22px}
+.pick{text-align:left;background:#f7f1e1;border:2px solid #b9ab88;border-radius:8px;padding:12px 14px;line-height:1.35}
+.pick b{display:block;font-size:19px;margin-bottom:4px}
+.pick[aria-pressed=true]{border-color:var(--char);box-shadow:inset 0 0 0 2px var(--char);background:#fff8e6}
+.pick small{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
+.chk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;border-top:1px solid #c8b993;padding:10px 0}
+.chk .pips{font-size:18px}
+.chk .gone{color:var(--dirty);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px}
+.mv{width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;background:var(--char);color:#efe6cf;border:2px solid #000;border-radius:6px;padding:10px 14px;margin-bottom:8px;line-height:1.3}
+.mv small{display:block;color:#cdbf9c;font-size:13px;margin-top:2px}
+.mv .risk{color:#ff9b7d;font-size:13px;white-space:nowrap}
+.mv:disabled{opacity:.55;cursor:default}
+.pres{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:start;margin-bottom:12px}
+.pres svg{width:96px;height:120px;border:3px solid var(--char)}
+.paper-1 .mast h1{color:#8f1d14}.paper-2 .mast h1{color:#1d2f5c}
+.art{border-top:1px solid var(--ink);padding:12px 0}
+.art h3{font-size:22px;text-transform:uppercase;letter-spacing:.01em}
+.art p{margin:4px 0 0}
+.choice:disabled{opacity:.45;cursor:default}
+@media(max-width:820px){.picks{grid-template-columns:minmax(0,1fr)}}
+.end h1{font-size:clamp(34px,7vw,60px);margin:0;text-align:center;line-height:1.05}
+@media(max-width:820px){
+ body{font-size:16px}
+ .panel{top:150px;width:calc(100% - 92px);left:12px;transform:none;bottom:12px}
+ .me,.method{display:none}
+ .dlg{grid-template-columns:90px minmax(0,1fr);gap:12px;padding:14px}
+ .dlg .body{font-size:16px}
+ .seal{width:56px;height:56px}
+ .chip{padding:3px 8px}.chip b{font-size:15px}
+ .ap{grid-template-columns:minmax(0,1fr)}
+ .rb{width:48px;height:48px}.endbtn{width:72px;height:72px;right:-12px}.endbtn b{font-size:22px}
+}
+@media (prefers-reduced-motion:no-preference){.anim .panel,.anim .dlg{animation:rise .25s ease-out}}
+@keyframes rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+</style>
+</head>
+<body>
+<canvas id="map" aria-label="Map of the world"></canvas>
+<div class="top" id="top"></div>
+<nav class="rail" id="rail" aria-label="Menus"></nav>
+<div class="me" aria-hidden="true"><div id="mePic"></div><div>THE DIRECTOR</div></div>
+<div class="method" id="method"></div>
+<div id="layer"></div>
+<div class="tip" id="tip" hidden></div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = null;
+const ui = { panel: 'briefings', tab: {}, sel: {}, overlays: [], nation: null, toast: '', title: false, pick: { d: 1, a: 0 } };
+
+/* ---------- API ---------- */
+async function api(path) {
+  try {
+    const r = await fetch(path, { method: 'POST' });
+    const v = await r.json();
+    if (v.error) toast(v.error);
+    if (v.reports && v.reports.length) ui.overlays.push({ kind: 'reports', items: v.reports, month: S ? S.month : '', news: v.news.filter(n => S && n.turn === S.turn) });
+    if (v.result) ui.overlays.push({ kind: 'result', title: v.result.title, text: v.result.text });
+    S = v;
+    render();
+  } catch (e) { toast('Lost contact with the game. Is it still running?'); }
+}
+function toast(m) { ui.toast = m; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { ui.toast = ''; render(); }, 3200); }
+
+/* ---------- Portraits: simple painted busts generated from a trait list ---------- */
+const PEOPLE = {
+  'Elena Hale': { skin: '#e2b897', hair: '#5a3a22', style: 'bun', suit: '#2c3442', bg: '#7a6a52' },
+  'Ruth Okonjo': { skin: '#7a4f33', hair: '#1d1714', style: 'short', suit: '#4a2c2c', bg: '#5d6b5a', glasses: 1 },
+  'Anton Voss': { skin: '#d9b294', hair: '#9a9a92', style: 'side', suit: '#262626', bg: '#6b3f34', beard: 1 },
+  'Sten Aune': { skin: '#efc9a8', hair: '#c9a55a', style: 'side', suit: '#3b4a5c', bg: '#5a6b78' },
+  'Claire Adair': { skin: '#e8c0a0', hair: '#2b2018', style: 'long', suit: '#1f2a44', bg: '#8a7a5a' },
+  'Dana Pryor': { skin: '#c99872', hair: '#3a2a1e', style: 'short', suit: '#4a4a3a', bg: '#62705e' },
+  'Maren Holt': { skin: '#efcfb4', hair: '#7a5a3a', style: 'long', suit: '#3a3a3a', bg: '#6d6a60' },
+  'Celia Brandt': { skin: '#e9c2a2', hair: '#8a2c1c', style: 'long', suit: '#4a2030', bg: '#7a6448', glasses: 1 },
+  'Paul Weir': { skin: '#d8a985', hair: '#2a2420', style: 'short', suit: '#3a3f2c', bg: '#6a5a44', mous: 1 },
+  'Iris Vance': { skin: '#f0d2b8', hair: '#1a1a1a', style: 'bun', suit: '#222', bg: '#5a5a62' },
+  'Mara Ellison': { skin: '#efcbab', hair: '#4a2e1e', style: 'long', suit: '#5a4632', bg: '#7d7058' },
+  'Tomas Reyne': { skin: '#cf9e7a', hair: '#1e1a16', style: 'side', suit: '#4c3a2a', bg: '#6a7462', beard: 1 },
+  'Ines Calloway': { skin: '#b07a55', hair: '#1a120c', style: 'long', suit: '#2e3a3a', bg: '#7b6a58' },
+  'Pell Adeyemi': { skin: '#6e4630', hair: '#141010', style: 'short', suit: '#2a2e3a', bg: '#6d725e', glasses: 1 },
+  'Victor Kane': { skin: '#e0b18e', hair: '#bdb8ad', style: 'side', suit: '#1a2238', bg: '#6d5a3a' },
+  'Roland Price': { skin: '#d6a37f', hair: '#2a221c', style: 'short', suit: '#2a2a2a', bg: '#5d6450', mous: 1 },
+  'Dale Strand': { skin: '#efc6a4', hair: '#7a6a5a', style: 'side', suit: '#2c3a2c', bg: '#7a6a52', glasses: 1 },
+  'Nadia Ferro': { skin: '#c99068', hair: '#241a14', style: 'long', suit: '#3a2c44', bg: '#6a7462' },
+  'Owen Lark': { skin: '#a86f4a', hair: '#1a1410', style: 'short', suit: '#24344a', bg: '#7d7058', beard: 1 },
+  'Director': { skin: '#dcb08c', hair: '#3a2c22', style: 'side', suit: '#1c1c1e', bg: '#6b5a40', mous: 1 }
+};
+function genFace(name) {
+  let h = 7; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const pick = (a, k) => a[(h >>> k) % a.length];
+  return { skin: pick(['#e8c0a0', '#d6a37f', '#c99068', '#a86f4a', '#6e4630', '#efc9a8'], 0), hair: pick(['#1a1410', '#3a2a1e', '#7a5a3a', '#9a9a92', '#c9a55a'], 3),
+    style: pick(['short', 'side', 'long', 'bun'], 6), suit: pick(['#262626', '#2a2e3a', '#3a3f2c', '#4a2030', '#24344a'], 9), bg: pick(['#6b3f34', '#5a6b78', '#6a5a44', '#62705e', '#7a6448'], 12),
+    mous: (h >>> 15) % 4 === 0 ? 1 : 0, glasses: (h >>> 17) % 4 === 0 ? 1 : 0, beard: (h >>> 19) % 5 === 0 ? 1 : 0 };
+}
+function portrait(name) {
+  name = String(name).replace(/^(Senator|Sen\.|Rep\.|Representative|President|Majority Leader|Chairwoman|Chairman|Chair) /, '');
+  const p = PEOPLE[name] || genFace(name);
+  const hair = {
+    short: `<path d="M38 52c0-20 12-30 22-30s22 10 22 30c-4-9-12-13-22-13s-18 4-22 13z" fill="${p.hair}"/>`,
+    side: `<path d="M37 56c-1-22 11-34 24-34 13 0 22 10 21 30-5-11-14-16-30-14-7 1-11 7-15 18z" fill="${p.hair}"/>`,
+    long: `<path d="M34 92c-4-30 2-70 26-70s30 40 26 70l-8-2c3-22 0-38-4-44-6 6-20 8-30 6-4 8-5 22-2 40z" fill="${p.hair}"/>`,
+    bun: `<circle cx="60" cy="20" r="9" fill="${p.hair}"/><path d="M38 54c0-20 10-31 22-31s22 11 22 31c-4-10-12-15-22-15s-18 5-22 15z" fill="${p.hair}"/>`
+  }[p.style];
+  return `<svg viewBox="0 0 120 150" role="img" aria-label="${esc(name)}">
+  <defs><radialGradient id="g${esc(name).length}" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="${p.bg}" stop-opacity=".75"/><stop offset="1" stop-color="#15120e"/></radialGradient></defs>
+  <rect width="120" height="150" fill="url(#g${esc(name).length})"/>
+  <rect x="14" y="0" width="6" height="150" fill="#000" opacity=".12"/><rect x="100" y="0" width="6" height="150" fill="#000" opacity=".12"/>
+  <path d="M8 150c2-32 20-44 52-46 32 2 50 14 52 46z" fill="${p.suit}"/>
+  <path d="M60 104l-14 6 14 40 14-40z" fill="#ece6da"/><path d="M60 110l-4 6 4 26 4-26z" fill="#5a1e1a"/>
+  <path d="M51 86h18v20l-9 6-9-6z" fill="${p.skin}" filter="brightness(.85)"/>
+  <ellipse cx="60" cy="62" rx="21" ry="27" fill="${p.skin}"/>
+  <path d="M60 89c-12 0-20-10-21-22 4 12 12 18 21 18s17-6 21-18c-1 12-9 22-21 22z" fill="#000" opacity=".12"/>
+  ${hair}
+  <ellipse cx="52" cy="62" rx="2.4" ry="1.8" fill="#221a14"/><ellipse cx="68" cy="62" rx="2.4" ry="1.8" fill="#221a14"/>
+  <path d="M47 56q5-3 10 0M63 56q5-3 10 0" stroke="${p.hair}" stroke-width="2" fill="none"/>
+  <path d="M60 64v9l-3 1" stroke="#000" stroke-opacity=".25" fill="none"/>
+  <path d="M54 79q6 3 12 0" stroke="#6a3a2e" stroke-width="1.6" fill="none"/>
+  ${p.mous ? `<path d="M52 76q8-5 16 0q-8 2-16 0z" fill="${p.hair}"/>` : ''}
+  ${p.beard ? `<path d="M41 68c2 20 10 26 19 26s17-6 19-26c-3 10-9 14-19 14s-16-4-19-14z" fill="${p.hair}"/>` : ''}
+  ${p.glasses ? `<g stroke="#111" stroke-width="1.6" fill="none"><circle cx="52" cy="62" r="6"/><circle cx="68" cy="62" r="6"/><path d="M58 62h4"/></g>` : ''}
+  </svg>`;
+}
+
+/* ---------- The map: painted on a canvas from nation centres with noisy borders ---------- */
+const hashN = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function noise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hashN(xi, yi), b = hashN(xi + 1, yi), c = hashN(xi, yi + 1), d = hashN(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1, y * 2.1) * .3 + noise(x * 4.3, y * 4.3) * .15;
+function landColour(align) {
+  const ally = [125, 138, 60], neutral = [208, 162, 79], rival = [178, 85, 58];
+  const t = Math.max(-1, Math.min(1, align / 70));
+  const [a, b, k] = t >= 0 ? [neutral, ally, t] : [neutral, rival, -t];
+  return a.map((v, i) => Math.round(v + (b[i] - v) * k));
+}
+let mapKey = '', geo = null;
+function drawMap() {
+  if (!S) return;
+  const cv = $('#map'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = innerWidth, H = innerHeight;
+  const key = W + 'x' + H + ':' + S.nations.map(n => Math.round(n.align / 10) + '/' + n.threat + '/' + n.ops).join(',') + ':' + ui.nation + ':' + S.offers.map(o => o.nationId).join(',') + ':' + (S.story ? S.story.nation : '') + ':' + S.nations.map(n => (n.puppet || '') + n.target + n.war).join(',');
+  if (key === mapKey) return;
+  mapKey = key;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // fit the 26 x 13 grid with room for the rail and chips
+  const cell = Math.min((W - 150) / 26, (H - 40) / 13.5);
+  const ox = (W - 100 - cell * 26) / 2, oy = (H - cell * 13) / 2 + 10;
+  const cx = n => ox + (n.c + .5) * cell, cy = n => oy + (n.r + .5) * cell;
+  geo = { cell, cx, cy };
+  const step = 3, sw = Math.ceil(W / step), sh = Math.ceil(H / step);
+  const img = ctx.createImageData(sw, sh);
+  const owner = new Int16Array(sw * sh);
+  const cols = S.nations.map(n => landColour(n.align));
+  for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+    const x = i * step, y = j * step;
+    const wob = (fbm(x / cell * 1.3, y / cell * 1.3) - .5) * 1.6;
+    let best = -1, bd = 1e9;
+    S.nations.forEach((n, k) => {
+      const d = Math.hypot(x - cx(n), (y - cy(n)) * 1.15) / cell - n.size;
+      if (d < bd) { bd = d; best = k; }
+    });
+    const land = bd + wob < 0;
+    owner[j * sw + i] = land ? best : -1;
+    const p = (j * sw + i) * 4, grain = (hashN(i, j) - .5) * 10;
+    let c = land ? cols[best] : [143, 164, 140];
+    if (!land && bd + wob < .35) c = [128, 150, 128];
+    if (land && ui.nation === S.nations[best].id) c = c.map(v => Math.min(255, v + 22));
+    img.data[p] = c[0] + grain; img.data[p + 1] = c[1] + grain; img.data[p + 2] = c[2] + grain; img.data[p + 3] = 255;
+  }
+  // borders and coasts
+  for (let j = 1; j < sh; j++) for (let i = 1; i < sw; i++) {
+    const o = owner[j * sw + i], l = owner[j * sw + i - 1], u = owner[(j - 1) * sw + i];
+    if (o !== l || o !== u) {
+      const p = (j * sw + i) * 4, coast = o === -1 || l === -1 || u === -1;
+      const k = coast ? .55 : .7;
+      img.data[p] *= k; img.data[p + 1] *= k; img.data[p + 2] *= k;
+    }
+  }
+  const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sh;
+  tmp.getContext('2d').putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tmp, 0, 0, sw * step, sh * step);
+  // graticule
+  ctx.strokeStyle = 'rgba(40,50,40,.18)'; ctx.lineWidth = 1;
+  for (let a = -2; a < 8; a++) { ctx.beginPath(); ctx.moveTo(W * a / 5, 0); ctx.lineTo(W * a / 5 + H * .5, H); ctx.stroke(); }
+  for (let b = 1; b < 6; b++) { ctx.beginPath(); ctx.moveTo(0, H * b / 6); ctx.bezierCurveTo(W * .3, H * b / 6 - 30, W * .7, H * b / 6 + 30, W, H * b / 6); ctx.stroke(); }
+  // sea lettering
+  ctx.fillStyle = 'rgba(30,50,45,.55)'; ctx.textAlign = 'center';
+  ctx.font = `italic ${Math.max(12, cell * .55)}px Georgia, serif`;
+  ctx.save(); ctx.translate(ox + cell * 12.5, oy + cell * 12.7); ctx.fillText('T  H  E    W  I  D  E    S  O  U  N  D', 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(ox + cell * 1.3, oy + cell * 2.5); ctx.rotate(-1.2); ctx.fillText('W E S T  R E A C H', 0, 0); ctx.restore();
+  // nation labels and markers
+  S.nations.forEach(n => {
+    const x = cx(n), y = cy(n);
+    ctx.font = `600 ${Math.max(11, cell * .46)}px Georgia, serif`;
+    ctx.fillStyle = 'rgba(25,22,18,.85)';
+    ctx.fillText(n.name.toUpperCase().split('').join(' '), x, y - cell * .25);
+    for (let t = 0; t < 3; t++) {
+      ctx.beginPath(); ctx.arc(x - cell * .36 + t * cell * .36, y + cell * .22, cell * .11, 0, 7);
+      ctx.fillStyle = t < n.threat ? '#9e2a1e' : 'rgba(255,250,235,.55)'; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.stroke();
+    }
+    const nb = S.offers.filter(o => o.nationId === n.id).length;
+    if (nb) {
+      const px = x + cell * .9, py = y - cell * 1.05, w = cell * .62, h = cell * .46;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(px - w / 2 + 2, py + 2, w, h);
+      ctx.fillStyle = '#efe6cf'; ctx.fillRect(px - w / 2, py, w, h);
+      ctx.fillStyle = '#d0b77a'; ctx.fillRect(px - w / 2, py - h * .22, w * .45, h * .25);
+      ctx.strokeStyle = '#1e1d1b'; ctx.lineWidth = 1.5; ctx.strokeRect(px - w / 2, py, w, h);
+      ctx.fillStyle = '#1e1d1b'; ctx.font = `700 ${Math.max(10, cell * .3)}px Georgia`; ctx.fillText(nb, px, py + h * .75);
+      if (S.offers.some(o => o.nationId === n.id && o.pres)) { ctx.fillStyle = '#9e2a1e'; ctx.beginPath(); ctx.arc(px + w / 2, py, cell * .09, 0, 7); ctx.fill(); }
+    }
+    if (S.story && S.story.nation === n.name) {
+      const px = x - cell * .95, py = y - cell * .9;
+      ctx.beginPath(); ctx.arc(px, py, cell * .22, 0, 7); ctx.fillStyle = '#9e2a1e'; ctx.fill(); ctx.strokeStyle = '#efe6cf'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(11, cell * .3)}px Georgia`; ctx.fillText('!', px, py + cell * .1);
+    }
+    if (n.ops) {
+      ctx.beginPath(); ctx.arc(x, y + cell * .75, cell * .2, 0, 7);
+      ctx.fillStyle = '#1e1d1b'; ctx.fill(); ctx.strokeStyle = '#c8a659'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#efe6cf'; ctx.font = `700 ${Math.max(10, cell * .26)}px Georgia`; ctx.fillText(n.ops, x, y + cell * .84);
+    }
+    if (n.puppet) {
+      const px = x - cell * .95, py = y + cell * .55;
+      ctx.beginPath(); ctx.arc(px, py, cell * .24, 0, 7); ctx.fillStyle = '#c8a659'; ctx.fill(); ctx.strokeStyle = '#1e1d1b'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#1e1d1b'; ctx.font = `700 ${Math.max(11, cell * .32)}px Georgia`; ctx.fillText('\u2605', px, py + cell * .11);
+    }
+    if (n.war) {
+      const px = x + cell * .95, py = y + cell * .55;
+      ctx.beginPath(); ctx.arc(px, py, cell * .26, 0, 7); ctx.fillStyle = '#9e2a1e'; ctx.fill(); ctx.strokeStyle = '#efe6cf'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.max(11, cell * .3)}px Georgia`; ctx.fillText('\u2694', px, py + cell * .1);
+    }
+    if (n.target) {
+      ctx.strokeStyle = '#9e2a1e'; ctx.lineWidth = 2.5; const r = cell * .5;
+      ctx.beginPath(); ctx.arc(x, y - cell * .05, r, 0, 7); ctx.stroke();
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(x + a * r * .6, y - cell * .05 + b * r * .6); ctx.lineTo(x + a * r * 1.35, y - cell * .05 + b * r * 1.35); ctx.stroke(); });
+    }
+  });
+}
+$('#map').addEventListener('click', e => {
+  if (!S || !geo) return;
+  let best = null, bd = 1e9;
+  S.nations.forEach(n => { const d = Math.hypot(e.clientX - geo.cx(n), e.clientY - geo.cy(n)) / geo.cell; if (d < bd && d < n.size + .6) { bd = d; best = n; } });
+  if (!best) return;
+  ui.nation = best.id;
+  if (S.offers.some(o => o.nationId === best.id)) { ui.panel = 'briefings'; ui.filter = best.id; ui.tab.briefings = 'new'; }
+  else ui.panel = 'world';
+  render();
+});
+function nationAt(e) {
+  if (!S || !geo) return null;
+  let best = null, bd = 1e9;
+  S.nations.forEach(n => { const d = Math.hypot(e.clientX - geo.cx(n), e.clientY - geo.cy(n)) / geo.cell; if (d < bd && d < n.size + .6) { bd = d; best = n; } });
+  return best;
+}
+const alignWord = a => a >= 50 ? 'Close ally' : a >= 15 ? 'Friendly' : a > -15 ? 'Neutral' : a > -50 ? 'Leans to the rival bloc' : 'Rival bloc';
+$('#map').addEventListener('mousemove', e => {
+  const n = nationAt(e), tip = $('#tip');
+  $('#map').style.cursor = n ? 'pointer' : 'default';
+  if (!n || ui.panel) { tip.hidden = true; return; }
+  const ob = S.offers.filter(o => o.nationId === n.id);
+  tip.innerHTML = `<b>${esc(n.name)}</b><div class="note">${esc(n.note)}</div><div><b style="font-size:13px;color:${n.war ? 'var(--dirty)' : '#5b5446'}">${esc(n.rel)}</b> \u00b7 Ruled by ${esc(n.leader)}${n.puppet ? ' <b style="font-size:13px;color:#8a6a1c">\u2605 installed by you</b>' : ''}</div>${n.target ? '<div style="color:var(--dirty)">Your grand operation is under way here.</div>' : ''}${n.arcs ? `<div>A storyline is unfolding here.</div>` : ''}<div>${alignWord(n.align)} \u00b7 threat ${'\u25cf'.repeat(n.threat)}${'\u25cb'.repeat(3 - n.threat)} \u00b7 stability ${n.stab}</div>${ob.length ? `<div style="margin-top:4px"><b style="font-size:14px">Briefings:</b> ${ob.map(o => esc(o.name)).join('; ')}</div>` : ''}${S.story && S.story.nation === n.name ? '<div style="color:var(--dirty)">A reporter is digging into what you did here.</div>' : ''}<div class="note">Click to ${ob.length ? 'open its briefings' : 'open its file'}.</div>`;
+  tip.hidden = false;
+  tip.style.left = Math.min(innerWidth - 300, e.clientX + 16) + 'px';
+  tip.style.top = Math.min(innerHeight - 160, e.clientY + 16) + 'px';
+});
+$('#map').addEventListener('mouseleave', () => { $('#tip').hidden = true; });
+addEventListener('resize', () => { mapKey = ''; drawMap(); });
+
+/* ---------- Icons ---------- */
+const ICON = {
+  briefings: '<svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h6l2 2"/></svg>',
+  teams: '<svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c1-4 4-6 6-6s5 2 6 6M10 20c1-4 4-6 6-6s5 2 6 6"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  power: '<svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/></svg>',
+  news: '<svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/></svg>',
+  press: '<svg viewBox="0 0 24 24"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M13 6l5 5"/><path d="M4 20h7"/></svg>',
+  stories: '<svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 9c0 3 4 3 10 3"/></svg>',
+  case: '<svg viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M4 7h16"/><path d="M4 7l-2.5 6a3 3 0 0 0 5 0zM20 7l-2.5 6a3 3 0 0 0 5 0z"/></svg>',
+  congress: '<svg viewBox="0 0 24 24"><path d="M12 3v2M7 11a5 5 0 0 1 10 0z"/><path d="M4 11h16M5 11v8M9 11v8M15 11v8M19 11v8M3 19h18M2 21h20"/></svg>',
+  world: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+  ledger: '<svg viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></svg>'
+};
+const LABEL = { map: 'Map', briefings: 'Briefings', stories: 'Storylines', power: 'Power and the President', news: 'Newsroom', press: 'Press desk', case: 'The case against you', congress: 'Congress', teams: 'Teams', world: 'World dossier', ledger: 'Ledger' };
+
+/* ---------- Render ---------- */
+const word = (v, a, b, c) => v >= c ? 'Danger' : v >= b ? 'Rising' : v >= a ? 'Watched' : 'Quiet';
+function renderTop() {
+  const exp = S.exposure, pat = S.patience;
+  $('#top').innerHTML = `
+  <svg class="seal" viewBox="0 0 100 100" aria-label="Bureau of External Affairs seal"><circle cx="50" cy="50" r="47" fill="#1e1d1b" stroke="#c8a659" stroke-width="4"/><circle cx="50" cy="50" r="38" fill="none" stroke="#c8a659" stroke-width="1"/>
+  <path d="M28 40c8-3 15-3 22 2 7-5 14-5 22-2v26c-8-3-15-3-22 2-7-5-14-5-22-2z" fill="#efe6cf" stroke="#1e1d1b"/><path d="M50 42v26" stroke="#1e1d1b"/><path d="M34 47h11M34 52h11M55 47h11M55 52h11" stroke="#1e1d1b" stroke-width="1.2"/>
+  <path d="M50 18l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" fill="#c8a659"/>
+  <text x="50" y="84" font-size="9" fill="#c8a659" text-anchor="middle" font-family="Georgia" letter-spacing="2">B · E · A</text></svg>
+  <div class="chip paper"><small>${esc(S.month)}</small><b>Month ${S.turn} / ${S.term}</b></div>
+  <div class="chip"><small>Budget</small><b>${S.budget}</b></div>
+  <div class="chip"><small>Files</small><b>${S.files}</b></div>
+  <div class="chip"><small>Capital</small><div class="meter">${Array.from({ length: 10 }, (_, i) => `<i class="${i < S.capital ? 'on' : ''}"></i>`).join('')}</div></div>
+  <div class="chip ${exp >= 60 ? 'bad' : exp >= 35 ? 'warn' : ''}"><small>Exposure ${exp}</small><b>${word(exp, 15, 35, 60)}</b></div>
+  <div class="chip ${S.checks[0].strength && pat <= 25 ? 'bad' : S.checks[0].strength && pat <= 45 ? 'warn' : ''}"><small>Committee ${S.checks[0].strength ? pat : ''}</small><b>${!S.checks[0].strength ? 'Gutted' : pat > 60 ? 'Patient' : pat > 45 ? 'Uneasy' : pat > 25 ? 'Restless' : 'Furious'}</b></div>
+  <div class="chip ${S.president.favor <= 20 ? 'bad' : S.president.favor <= 40 ? 'warn' : ''}"><small>President ${esc(S.president.name.split(' ').pop())}</small><b>${S.president.insured ? 'Leashed' : S.president.favor >= 70 ? 'Trusts you' : S.president.favor >= 45 ? 'Content' : S.president.favor >= 20 ? 'Doubtful' : 'Hostile'}</b></div>
+  ${S.case ? `<div class="chip ${S.case.evidence >= 75 ? 'bad' : S.case.evidence >= 45 ? 'warn' : ''}" title="Attorney General ${esc(S.case.ag)}'s case against you"><small>Case ${S.case.evidence} / 100</small><b>${S.case.evidence >= 75 ? 'Grand jury' : S.case.evidence >= 45 ? 'Serious' : 'Building'}</b></div>` : ''}
+  <div class="chip paper"><small>Your power</small><b>${S.power}</b></div>
+  <div class="chip"><small>Security</small><b>${S.safety}</b></div>`;
+  $('#top').classList.toggle('many', !!S.case);
+  $('#method').innerHTML = `<div>Your method so far</div><div class="bar"><span class="pin" style="left:${(S.method + 100) / 2}%"></span></div><div class="ends"><span>By the book</span><span>Over the line</span></div>`;
+  $('#mePic').innerHTML = portrait('Director');
+}
+function renderRail() {
+  const fresh = S.news.filter(n => n.turn >= S.turn - 1).length;
+  const badge = { map: '', briefings: S.offers.length, power: S.moved ? '' : '•', news: fresh || '', teams: S.teams.filter(t => t.ready).length, press: S.story ? '!' : '', world: '', ledger: '' };
+  badge.case = S.case && !S.case.acted ? '!' : '';
+  badge.congress = S.cmoved ? '' : '\u2022';
+  badge.stories = S.runs.filter(r => !r.done).length || '';
+  $('#rail').innerHTML = Object.keys(LABEL).filter(k => k !== 'case' || S.case).map(k => `<button class="rb" data-panel="${k}" aria-label="${LABEL[k]}" title="${LABEL[k]}" aria-pressed="${k === 'map' ? !ui.panel : ui.panel === k}">${ICON[k]}${badge[k] !== '' && badge[k] !== 0 ? `<span class="badge ${k === 'press' || k === 'case' ? 'hot' : ''}">${badge[k]}</span>` : ''}</button>`).join('')
+    + `<button class="endbtn" id="endbtn" title="End the month (E)"><span><b>${S.turn}</b>End month</span></button>`;
+}
+function briefings() {
+  const tab = ui.tab.briefings || 'new';
+  const tabs = `<div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="briefings:new" aria-selected="${tab === 'new'}">Briefings (${S.offers.length})</button><button class="tab" role="tab" data-tab="briefings:active" aria-selected="${tab === 'active'}">In the field (${S.active.length})</button></div>`;
+  let body;
+  if (tab === 'active') {
+    body = `<div class="mast"><h1>In the field</h1><p>Teams currently deployed</p></div>` + (S.active.length ? S.active.map(a => `<div class="row"><span><b>${esc(a.team)}</b> · ${esc(a.name)}, ${esc(a.nation)} <span style="color:var(--${a.dirty ? 'dirty' : 'clean'})">(${a.dirty ? 'over the line' : 'by the book'})</span></span><span>${a.returnsIn <= 0 ? 'reports this month' : 'reports in ' + (a.returnsIn + 1) + ' months'}</span></div>`).join('') : '<p class="lede">Nobody is in the field.</p>');
+  } else {
+    const list = ui.filter ? S.offers.filter(o => o.nationId === ui.filter) : S.offers;
+    const fname = ui.filter ? (S.nations.find(n => n.id === ui.filter) || {}).name : '';
+    body = `<div class="mast"><h1>The Director's Briefing</h1><p>${esc(S.month)} · Eyes only</p></div>` + (ui.filter ? `<div class="fchip">Briefings in ${esc(fname)} <button data-unfilter>Show all ${S.offers.length}</button></div>` : '') + (list.length ? list.map(o => {
+      const sel = ui.sel[o.uid] || (ui.sel[o.uid] = { dirty: 0, team: null });
+      const t = sel.team != null ? S.teams[sel.team] : null;
+      const odds = t ? o.odds[t.i][sel.dirty] : null;
+      const cost = sel.dirty ? o.dirtyCost : o.cost;
+      const can = t && t.ready && S.budget >= cost;
+      return `<article class="card">
+        ${o.pres ? '<span class="stamp">Presidential</span>' : ''}
+        <div class="kicker">${esc(o.nation)} · ${esc(o.spec)} · ${o.dur} month${o.dur > 1 ? 's' : ''} · ${o.expiresIn <= 0 ? 'expires this month' : 'expires next month'}</div>
+        <h3>${esc(o.name)}</h3>
+        <p class="lede">${esc(o.brief)}</p>
+        <div class="ap">
+          <button class="opt c" data-ap="${o.uid}:0" aria-pressed="${!sel.dirty}"><small>By the book</small>${esc(o.clean)}</button>
+          <button class="opt d" data-ap="${o.uid}:1" aria-pressed="${!!sel.dirty}"><small>Over the line · exposure +${Math.round(o.exp / 2)}${o.dirtyCost > o.cost ? ' · red tape +' + (o.dirtyCost - o.cost) : ''}</small>${esc(o.dirty)}</button>
+        </div>
+        <div class="note">Choose a team</div>
+        <div class="teams">${S.teams.map(tm => `<button class="tm" data-team="${o.uid}:${tm.i}" aria-pressed="${sel.team === tm.i}" ${tm.ready ? '' : 'disabled'}><b>${esc(tm.name)}</b> <em>${esc(tm.spec)} · ${o.odds[tm.i][sel.dirty]}%</em></button>`).join('')}</div>
+        <div class="go"><button class="auth" data-launch="${o.uid}" ${can ? '' : 'disabled'}>Authorize · ${cost} budget</button>
+          ${odds != null ? `<span class="odds">${odds}% <small>chance of success</small></span>` : '<span class="note">Pick a team to see the odds.</span>'}
+          ${S.budget < cost ? '<span class="note" style="color:var(--dirty)">Not enough budget.</span>' : ''}</div>
+      </article>`;
+    }).join('') : '<p class="lede">No new briefings. End the month to see what the world does next.</p>');
+  }
+  return tabs + `<div class="sheet">${body}</div>`;
+}
+function press() {
+  const st = S.story;
+  if (!st) return `<div class="tabs"><span class="tab" aria-selected="true">Press desk</span></div><div class="sheet"><div class="mast"><h1>Press desk</h1><p>Clippings and threats</p></div><p class="lede">No reporter is working on us. Yet. Every operation run over the line can bring one.</p></div>`;
+  const locked = st.locked, acted = st.acted;
+  const rungs = S.rungs.map((r, i) => {
+    if (i > st.open) return `<li><button class="rung red" disabled><span class="n">${i}</span><span>${'█'.repeat(10 + i * 2)}</span></button></li>`;
+    const dis = acted || (locked && i > 0) || S.budget < r.cost || S.capital < r.capital;
+    const bits = [r.desc]; if (i >= 3 && S.checks[3].strength) bits.push('The Press Shield Law makes this harder.'); if (r.cost) bits.push(`Costs ${r.cost} budget.`); if (r.capital) bits.push(`Costs ${r.capital} capital.`);
+    return `<li><button class="rung ${i === 0 ? 'clean' : ''}" data-cover="${i}" ${dis ? 'disabled' : ''}><span class="n">${i}</span><span><b>${esc(r.label)}</b>${i ? ` <span class="note" style="color:#cdbf9c">· ${r.odds}%</span>` : ''}<small>${esc(bits.join(' '))}</small></span></button></li>`;
+  }).join('');
+  return `<div class="tabs"><span class="tab" aria-selected="true">Press desk</span></div><div class="sheet">
+    <div class="mast"><h1>${esc(st.outlet)}</h1><p>Draft in progress · by ${esc(st.reporter)}</p></div>
+    <h2>${esc(st.headline)}</h2>
+    <p class="lede" style="text-align:center">Story about “${esc(st.op)}” in ${esc(st.nation)}. Level ${st.level}${locked ? ', and now unstoppable' : ''}.</p>
+    <div class="kicker">Story progress: goes to print at 100</div>
+    <div class="prog"><i style="width:${Math.min(100, st.progress)}%"></i></div>
+    <div class="note">${st.progress} / 100. It grows every month, faster at higher levels.${st.intel ? ' You have their sources mapped: your next move lands harder.' : ''}</div>
+    <h3 style="margin-top:18px">Your response this month</h3>
+    <p class="note">${acted ? 'You have already responded this month.' : locked ? 'It is too public now. Only coming clean is left.' : 'Each new rung opens only after you use the darkest one available. Failure on dark rungs gives the reporter a bigger story.'}</p>
+    <ol class="ladder">${rungs}</ol></div>`;
+}
+function power() {
+  const p = S.president, pip = (n, max = 3) => '●'.repeat(n) + '○'.repeat(max - n);
+  const bar = v => `<span class="sb"><i style="width:${v}%"></i></span>`;
+  return `<div class="tabs"><span class="tab" aria-selected="true">Power and the President</span></div><div class="sheet"><div class="mast"><h1>The Seventh Floor</h1><p>Your agenda: ${esc(S.agenda)} · ${esc(S.difficulty)}</p></div>
+  <div class="pres">${portrait(p.name)}<div><div class="kicker">${esc(p.party)}</div><h3>President ${esc(p.name)}</h3>
+  <div class="stat"><span>Favor toward you</span>${bar(p.favor)}<span>${p.favor}</span></div>
+  <div class="stat"><span>Public approval</span>${bar(p.approval)}<span>${p.approval}%</span></div>
+  <p class="note">${p.insured ? 'You hold their file. They cannot fire you.' : 'At 0 favor the President fires you, unless you hold 2 files to show them.'} Next election: month ${Math.ceil(S.turn / 12) * 12 >= S.term ? '—' : Math.ceil(S.turn / 12) * 12}.</p></div></div>
+  <div class="row"><span>Your power</span><b>${S.power} / 100</b></div><div class="row"><span>Files in your safe</span><b>${S.files}</b></div>${S.blackBudget ? '<div class="row"><span>Black budget</span><b>+15 a month</b></div>' : ''}
+  <h2 style="margin-top:22px">Old debts and skeletons</h2>
+  <p class="note" style="text-align:center">People remember. Good deeds can rescue you in a hearing, a scandal or worse. Bad ones can come back.</p>
+  ${(() => { const good = S.deeds.filter(d => d.good && !d.used), bad = S.deeds.filter(d => !d.good && !d.used);
+    return (good.length ? good.slice(-6).reverse().map(d => `<div class="deed good"><b>${esc(d.who)}</b> remember that ${esc(d.what)}. <span class="note">${esc(d.month)}</span></div>`).join('') : '<p class="note">Nobody owes you anything yet.</p>')
+      + (bad.length ? `<div class="deed bad"><b>${bad.length} skeleton${bad.length > 1 ? 's' : ''}</b> in the closet, starting with: ${esc(bad[0].what)}.</div>` : ''); })()}
+  ${S.presDebt ? `<div class="deed good"><b>President ${esc(p.name)}</b> owes you for ${S.presDebt} job${S.presDebt > 1 ? 's' : ''} done.</div>` : ''}
+  ${S.puppets.length ? `<h2 style="margin-top:22px">Your people abroad</h2>${S.puppets.map(p => `<div class="deed ${p.done ? 'bad' : 'good'}"><b>${esc(p.kind)} ${esc(p.name)}</b>, ${esc(p.nation)}, since ${esc(p.month)}. ${p.done ? 'No longer takes your calls.' : 'Owes you.'}</div>`).join('')}` : ''}
+  ${S.fallguys.length ? `<h2 style="margin-top:22px">Those who took the fall</h2>${S.fallguys.map(f => `<div class="deed ${/loyal|grateful|Pensioned|Vindicated|Paid|Settled|buried|Discredited/i.test(f.fate) ? 'good' : 'bad'}"><b>${esc(f.name)}</b>, ${esc(f.role)}, for ${esc(f.what)}. <span class="note">${esc(f.fate)}</span></div>`).join('')}` : ''}
+  <h2 style="margin-top:22px">Checks and balances</h2>
+  ${S.checks.map(c => `<div class="chk"><span><b>${esc(c.name)}</b><br><span class="note">${esc(c.desc)}</span></span>${c.strength ? `<span class="pips">${pip(c.strength)}</span>` : '<span class="gone">Gutted</span>'}</div>`).join('')}
+  <h2 style="margin-top:22px">Power moves</h2>
+  <p class="note" style="text-align:center">One a month. Each can be discovered and become a scandal.</p>
+  ${S.moves.map((m, i) => { const price = [m.cost && m.cost + ' budget', m.capital && m.capital + ' capital', m.files && m.files + ' file' + (m.files > 1 ? 's' : ''), m.favor && 'favor ' + m.favor + '+'].filter(Boolean).join(', ') || 'Free';
+    return `<button class="mv" data-move="${i}" ${m.block ? 'disabled' : ''}><span><b>${esc(m.label)}</b><small>${esc(m.block || m.desc)}</small></span><span class="risk">${esc(price)}<br>${m.risk}% risk</span></button>`; }).join('')}
+  </div>`;
+}
+function stories() {
+  const live = S.runs.filter(r => !r.done), past = S.runs.filter(r => r.done);
+  const card = r => `<div class="card"><h3>${esc(r.title)} <span class="note">· ${r.places.map(esc).join(' and ')}</span></h3>
+    <p class="note">Began ${esc(r.since)}. ${r.done ? 'Finished.' : r.nextIn > 0 ? `Next development in about ${r.nextIn} month${r.nextIn > 1 ? 's' : ''}.` : 'Something is happening now.'}</p>
+    ${r.history.length ? `<ul class="log">${r.history.map(h => `<li><span class="note">${esc(h.month)}.</span> ${esc(h.text)}</li>`).join('')}</ul>` : '<p class="note">Nothing decided yet.</p>'}</div>`;
+  return `<div class="tabs"><span class="tab" aria-selected="true">Storylines</span></div><div class="sheet"><div class="mast"><h1>Storylines</h1><p>Situations that unfold over months</p></div>
+  <p class="note" style="text-align:center">Each storyline remembers what you chose, and what you did elsewhere: who is your ally, who you are at war with, which governments you installed, which promises you broke.</p>
+  ${live.length ? live.map(card).join('') : '<p class="lede">Nothing is unfolding yet. Give the world a month or two.</p>'}
+  ${past.length ? `<h2 style="margin-top:22px">Closed files</h2>${past.map(card).join('')}` : ''}</div>`;
+}
+function casefile() {
+  const c = S.case;
+  if (!c) return `<div class="tabs"><span class="tab" aria-selected="true">The case</span></div><div class="sheet"><p class="lede">There is no case against you. Yet.</p></div>`;
+  return `<div class="tabs"><span class="tab" aria-selected="true">The case against you</span></div><div class="sheet"><div class="mast"><h1>Arden v. the Director</h1><p>Open since ${esc(c.since)}</p></div>
+  <div class="pres">${portrait(c.ag)}<div><div class="kicker">Department of Justice</div><h3>Attorney General ${esc(c.ag)}</h3>
+  <div class="stat"><span>Evidence</span><span class="sb ev"><i style="width:${Math.min(100, c.evidence)}%"></i></span><span>${c.evidence}</span></div>
+  <p class="note">At 100 the grand jury indicts, and you get one last stand. Evidence grows each month with your exposure and the Inspector General's strength, and fades when things are quiet.${c.untouchable ? ' With the committee and the Inspector General both gutted, nobody can refer charges: the case can grow but not bite.' : ''}</p></div></div>
+  <h2 style="margin-top:18px">Exhibits</h2>
+  ${c.exhibits.length ? c.exhibits.map(e => `<div class="deed bad"><b>+${e.pts}</b> ${esc(e.what)} <span class="note">${esc(e.month)}</span></div>`).join('') : '<p class="note">Nothing specific yet. Just a feeling.</p>'}
+  ${c.drift ? `<div class="deed bad"><b>+${c.drift}</b> Months of headlines and Inspector General digging</div>` : ''}
+  <h2 style="margin-top:22px">Fight it</h2><p class="note" style="text-align:center">One move a month. The dark ones can become evidence themselves.</p>
+  ${S.caseMoves.map((m, i) => { const price = [m.cost && m.cost + ' budget', m.files && m.files + ' file' + (m.files > 1 ? 's' : ''), m.capital && m.capital + ' capital', m.favor && 'favor ' + m.favor + '+'].filter(Boolean).join(', ') || 'Free';
+    return `<button class="mv" data-case="${i}" ${m.block ? 'disabled' : ''}><span><b>${esc(m.label)}</b><small>${esc(m.block || m.desc)}</small></span><span class="risk">${esc(price)}<br>${m.risk ? m.risk + '% risk' : 'no risk'}</span></button>`; }).join('')}
+  </div>`;
+}
+function congress() {
+  const tab = ui.tab.congress || 'senate';
+  const list = S.congress.filter(m => tab === 'senate' ? m.senate : !m.senate);
+  const moodWord = v => v >= 40 ? 'Pocketed' : v >= 15 ? 'Friendly' : v > -15 ? 'Undecided' : v > -40 ? 'Cold' : 'Hostile';
+  const card = m => `<div class="file member">${portrait(m.name)}<div><h3>${esc(m.title)} <span class="note">· ${esc(m.party)}, ${esc(m.state)}</span>${m.arcs ? ' <a href="#" data-go="stories" class="note" style="color:var(--dirty)">\u25C6 in a storyline</a>' : ''}</h3>
+  <div class="note">${esc(m.role)}${!/Oversight/.test(m.role) && m.committee ? ' · Sits on the Oversight Committee' : ''}</div>
+  <div class="note">${m.termMonth ? `Up for reelection: <b>${esc(m.termMonth)}</b>` : 'Seat safe through your term'} · Clout ${'\u25CF'.repeat(m.clout)}${'\u25CB'.repeat(Math.max(0, 3 - m.clout))}</div>
+  <div class="stat"><span>Toward you</span><span class="sb mood"><i style="width:${(m.mood + 100) / 2}%"></i></span><span>${moodWord(m.mood)}</span></div>
+  <div class="row"><span>Funded by</span><b>${esc(m.donor)}</b></div>
+  <div class="row"><span>Your file on them</span><b style="${m.dirt ? 'color:var(--dirty)' : ''}">${m.dirt ? esc(m.dirt) : m.clean ? 'Clean. Nothing to find.' : 'Nothing yet'}</b></div>
+  <div class="row"><span>Next challenger</span><b>${esc(m.challenger)}${m.backed ? ' <span style="color:var(--dirty)">(your money)</span>' : ''}</b></div>
+  ${m.owes ? `<div class="row"><span>Owes you</span><b style="color:var(--good)">${m.owes} favor${m.owes > 1 ? 's' : ''}</b></div>` : ''}
+  <div class="grand">${S.congressMoves.map((mv, a) => `<button class="mini" data-congress="${m.i}:${a}" ${m.blocks[a] ? 'disabled' : ''} title="${esc(m.blocks[a] || mv.desc)}">${esc(mv.label)}<small>${esc(m.blocks[a] || mv.desc)}</small></button>`).join('')}</div></div></div>`;
+  const cm = S.committeeMood;
+  return `<div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="congress:senate" aria-selected="${tab === 'senate'}">Senate (${S.congress.filter(m => m.senate).length})</button><button class="tab" role="tab" data-tab="congress:house" aria-selected="${tab === 'house'}">House (${S.congress.filter(m => !m.senate).length})</button>${S.former.length ? `<button class="tab" role="tab" data-tab="congress:former" aria-selected="${tab === 'former'}">Gone (${S.former.length})</button>` : ''}</div>
+  <div class="sheet"><div class="mast"><h1>The Hill</h1><p>The people who fund you, watch you, and can end you</p></div>
+  <div class="stat"><span>Committee mood</span><span class="sb mood"><i style="width:${(cm + 100) / 2}%"></i></span><span>${cm >= 15 ? 'Friendly' : cm > -15 ? 'Split' : 'Hostile'}</span></div>
+  <p class="note" style="text-align:center">${S.cmoved ? 'You have made your move on the Hill this month.' : 'One move on the Hill a month.'} The committee's mood sets how fast its patience with you drains or recovers. Members who lose their seats are replaced by their challenger.</p>
+  ${tab === 'former' ? S.former.map(f => `<div class="deed"><b>${esc(f.who)}</b> ${esc(f.why)} <span class="note">${esc(f.month)}</span></div>`).join('') : list.map(card).join('')}</div>`;
+}
+function newsroom() {
+  const k = ui.tab.news != null ? +ui.tab.news : (S.news[0] ? S.news[0].outlet : 0), paper = S.outlets[k];
+  const items = S.news.filter(n => n.outlet === k);
+  return `<div class="tabs" role="tablist">${S.outlets.map((o, i) => `<button class="tab" role="tab" data-tab="news:${i}" aria-selected="${i === k}">${esc(o.name.replace(/^The /, ''))} (${S.news.filter(n => n.outlet === i && n.turn >= S.turn - 1).length})</button>`).join('')}</div>
+  <div class="sheet paper-${k}"><div class="mast"><h1>${esc(paper.name)}</h1><p>${esc(paper.slant)}</p></div>
+  ${items.length ? items.map(n => `<article class="art"><div class="kicker">${esc(n.month)}</div><h3>${esc(n.headline)}</h3><p>${esc(n.body)}</p></article>`).join('') : '<p class="lede">Nothing about you in these pages. Yet.</p>'}</div>`;
+}
+function titleScreen() {
+  const d = ui.pick.d, a = ui.pick.a;
+  const base = [[1, 0, 1, 0], [2, 1, 2, 1], [3, 3, 3, 2]];
+  const names = ['Oversight Committee', 'Inspector General', 'Warrant Court', 'Press Shield Law'];
+  return `<div class="title"><div class="sheet"><div class="mast"><p>A narrative political drama</p><h1>Black Ledger</h1></div>
+  <p class="lede" style="text-align:center">President Victor Kane has purged the leadership of the National Intelligence Agency for being misaligned with his agenda. He has chosen you to run it. Serve him, serve yourself, and stay in the chair as Presidents come and go.</p>
+  <h2>How strong are the checks on you?</h2>
+  <div class="picks">${S.difficulties.map((n, i) => `<button class="pick" data-pd="${i}" aria-pressed="${d === i}"><b>${esc(n)}</b>${names.map((c, j) => `<small>${c}: ${base[i][j] ? '●'.repeat(base[i][j]) : 'none'}</small>`).join('')}</button>`).join('')}</div>
+  <h2>What do you really want?</h2>
+  <div class="picks">${S.agendas.map((g, i) => `<button class="pick" data-pa="${i}" aria-pressed="${a === i}"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></button>`).join('')}</div>
+  <p style="text-align:center"><button class="auth" data-start>Take the oath</button></p></div></div>`;
+}
+function teams() {
+  const pip = (n, max = 5) => '●'.repeat(n) + '○'.repeat(max - n);
+  return `<div class="tabs"><span class="tab" aria-selected="true">Personnel files</span></div><div class="sheet"><div class="mast"><h1>Personnel</h1><p>Special operations directorate</p></div>
+  ${S.teams.map(t => `<div class="file">${portrait(t.leader)}<div><h3>${esc(t.name)} <span class="note">· ${esc(t.spec)}</span></h3>
+  <div class="note">Led by ${esc(t.leader)} · ${t.deployed ? 'Deployed: ' + esc(t.deployed) : t.down ? `Standing down, ${t.down} month${t.down > 1 ? 's' : ''}` : 'Ready'}</div>
+  <div class="stat"><span>Skill</span><span class="pips">${pip(t.skill)}</span><span></span></div>
+  <div class="stat"><span>Morale</span><span class="pips">${pip(t.morale)}</span><span></span></div>
+  <div class="stat"><span>Conscience</span><span class="pips">${pip(t.consc)}</span><span></span></div>
+  <div class="note">${t.consc >= 4 ? 'May refuse orders that cross the line, or talk about them.' : t.consc <= 2 ? 'Will do what is asked and not ask why.' : 'Will follow orders, and remember them.'}</div></div></div>`).join('')}</div>`;
+}
+function world() {
+  const list = [...S.nations].sort((a, b) => (b.id === ui.nation) - (a.id === ui.nation) || b.threat - a.threat);
+  const bar = (v, lo, hi) => `<span class="sb"><i style="width:${(v - lo) / (hi - lo) * 100}%"></i></span>`;
+  return `<div class="tabs"><span class="tab" aria-selected="true">World dossier</span></div><div class="sheet"><div class="mast"><h1>The World</h1><p>Click a country on the map to open its file</p></div>
+  ${S.plan ? `<div class="deed bad"><b>Grand operation under way:</b> ${S.plan.rig ? 'the election in ' : 'regime change in '}${esc(S.plan.nation)}. ${esc(S.plan.pick)} is waiting to take over. Results ${S.plan.returnsIn > 0 ? 'at the end of next month' : 'at the end of this month'}.</div>` : '<p class="note" style="text-align:center">Grand operations: remove a head of state or rig an election, choose who goes in and who takes over. One at a time.</p>'}
+  ${list.map(n => { const ops = S.offers.filter(o => o.nationId === n.id); return `<div class="card" style="${n.id === ui.nation ? 'background:#f7f1e1;padding-inline:12px' : ''}"><h3>${esc(n.name)} <span class="note">· threat ${'●'.repeat(n.threat)}${'○'.repeat(3 - n.threat)}</span></h3>
+  <p class="lede" style="margin:2px 0 8px">${esc(n.note)}</p>
+  <div class="row"><span>Relationship</span><b style="${n.war ? 'color:var(--dirty)' : ''}">${esc(n.rel)}</b></div>
+  <div class="row"><span>Head of state</span><b>${esc(n.leader)}${n.puppet ? ' \u2605' : ''}</b></div>
+  <div class="stat"><span>Stability</span>${bar(n.stab, 0, 100)}<span>${n.stab}</span></div>
+  <div class="stat"><span>Alignment</span>${bar(n.align, -100, 100)}<span>${n.align > 0 ? '+' : ''}${n.align}</span></div>
+  <div class="stat"><span>Hostility to us</span>${bar(n.host, 0, 100)}<span>${n.host}</span></div>
+  ${ops.map(o => `<p class="note">Open briefing: <a href="#" data-go="briefings">${esc(o.name)}</a></p>`).join('')}
+  ${n.target ? '<p class="note" style="color:var(--dirty)">Your grand operation here is under way.</p>' : `<div class="grand"><button class="mini" data-plan="${S.nations.indexOf(n)}:0" ${S.plan || S.turn < 2 ? 'disabled' : ''}>Remove ${esc(n.leader)} <small>${S.planCost[0]} budget</small></button><button class="mini" data-plan="${S.nations.indexOf(n)}:1" ${S.plan || S.turn < 2 ? 'disabled' : ''}>Rig the next election <small>${S.planCost[1]} budget</small></button></div>`}</div>`; }).join('')}</div>`;
+}
+function ledger() {
+  return `<div class="tabs"><span class="tab" aria-selected="true">The ledger</span></div><div class="sheet"><div class="mast"><h1>The Ledger</h1><p>Everything you signed</p></div><ul class="log">${S.log.map(l => `<li class="${esc(l.tone)}"><span class="note">${esc(l.month)}.</span> ${esc(l.text)}</li>`).join('')}</ul></div>`;
+}
+function dialogue(sp, role, title, body, choices) {
+  return `<div class="veil"></div><section class="dlg" role="dialog" aria-label="${esc(title)}"><div><div class="pt">${portrait(sp)}</div><div class="who">${esc(sp)}</div><div class="whor">${esc(role)}</div></div>
+  <div><h3>${esc(title)}</h3><p class="body">${esc(body)}</p><div class="choices">${choices}</div></div></section>`;
+}
+function render() {
+  if (!S) return;
+  renderTop(); renderRail(); drawMap();
+  let h = '';
+  const ov = ui.overlays[0];
+  if (S.setup || ui.title) {
+    h = titleScreen();
+  } else if (ov && ov.kind === 'reports') {
+    h = `<div class="veil"></div><section class="panel" role="dialog" aria-label="Month report"><div class="tabs"><span class="tab" aria-selected="true">The Morning Cable</span></div><div class="sheet">
+      <div class="mast"><h1>The Morning Cable</h1><p>End of ${esc(ov.month)} · Director's summary</p></div>
+      ${ov.items.map(r => `<div class="rep ${r.good ? 'good' : 'bad'}"><h3>${esc(r.title)}</h3><p>${esc(r.text)}</p></div>`).join('')}
+      ${ov.news && ov.news.length ? `<h2 style="margin-top:22px">On the front pages</h2>${ov.news.map(n => `<div class="rep"><div class="kicker">${esc(S.outlets[n.outlet].name)}</div><h3>${esc(n.headline)}</h3></div>`).join('')}` : ''}
+      <p style="text-align:center;margin-top:20px"><button class="auth" data-dismiss>Continue (Enter)</button></p></div></section>`;
+  } else if (ov) {
+    h = dialogue('Director', 'Your notes', ov.title, ov.text, `<button class="choice" data-dismiss><b>›</b>Continue</button>`);
+  } else if (S.scene) {
+    const sc = S.scene;
+    h = dialogue(sc.speaker, sc.role, sc.title, sc.body, sc.choices.map((c, i) => `<button class="choice" data-choose="${i}" ${sc.enabled[i] ? '' : 'disabled title="Not available: check your budget, files or teams"'}><b>${i + 1}.</b>${esc(c)}</button>`).join(''));
+  } else if (S.ending) {
+    const e = S.ending;
+    h = `<div class="veil"></div><section class="panel end" role="dialog" aria-label="Ending"><div class="tabs"><span class="tab" aria-selected="true">Epilogue</span></div><div class="sheet">
+      <div class="mast"><p>${e.survived ? 'You survived the term' : 'Your tenure ends early'}</p><h1>${esc(e.title)}</h1></div><p class="lede" style="text-align:center;font-size:20px">${esc(e.text)}</p>
+      ${e.ep.map(x => `<p>${esc(x)}</p>`).join('')}
+      <div class="row"><span>Your power</span><b>${S.power}</b></div><div class="row"><span>World security</span><b>${S.safety}</b></div><div class="row"><span>Exposure</span><b>${S.exposure}</b></div><div class="row"><span>Method</span><b>${S.method >= 25 ? 'Over the line' : S.method <= -25 ? 'By the book' : 'Somewhere between'}</b></div>
+      <p style="text-align:center;margin-top:20px"><button class="auth" data-new>Start a new term</button></p></div></section>`;
+  } else if (ui.panel) {
+    const f = { briefings, stories, power, news: newsroom, press, case: casefile, congress, teams, world, ledger }[ui.panel];
+    h = `<section class="panel" aria-label="${LABEL[ui.panel]}"><button class="close" data-close aria-label="Close">×</button>${f()}</section>`;
+  }
+  if (!h && !ui.panel) h = `<div class="legend"><span><i style="background:#7d8a3c"></i>Allied</span><span><i style="background:#d0a24f"></i>Neutral</span><span><i style="background:#b2553a"></i>Rival bloc</span><span><i style="background:#9e2a1e"></i>Threat level</span><span>Paper tags: open briefings</span><span>Red !: a reporter is digging</span><span>\u2605 a government you installed</span><span>\u2694 at war with Arden</span><span>Hover a country for details, click to act</span></div>`;
+  if (ui.toast) h += `<div class="toast" role="status">${esc(ui.toast)}</div>`;
+  const keepScroll = $('.sheet') ? $('.sheet').scrollTop : 0, samePanel = render.last === ui.panel + (ov ? 'ov' : '') + (S.scene ? 'sc' : '');
+  const key = ui.panel + (ov ? 'ov' + ui.overlays.length : '') + (S.scene ? 'sc' + S.scene.title : '');
+  $('#layer').className = key !== render.anim ? 'anim' : '';
+  render.anim = key;
+  $('#layer').innerHTML = h;
+  if (samePanel && $('.sheet')) $('.sheet').scrollTop = keepScroll;
+  render.last = ui.panel + (ov ? 'ov' : '') + (S.scene ? 'sc' : '');
+  const first = $('.dlg .choice'); if (first && document.activeElement === document.body) first.focus();
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button,a'); if (!b) return;
+  const d = b.dataset;
+  if (d.panel === 'map') { ui.panel = null; ui.nation = null; ui.filter = null; render(); }
+  else if (d.panel) { ui.panel = ui.panel === d.panel ? null : d.panel; if (d.panel !== 'world') ui.nation = null; if (d.panel === 'briefings') ui.filter = null; render(); }
+  else if (b.id === 'endbtn') api('/api/end');
+  else if (d.close !== undefined) { ui.panel = null; ui.nation = null; render(); }
+  else if (d.tab) { const [p, t] = d.tab.split(':'); ui.tab[p] = t; render(); }
+  else if (d.ap) { const [u, v] = d.ap.split(':'); ui.sel[u].dirty = +v; render(); }
+  else if (d.team) { const [u, v] = d.team.split(':'); ui.sel[u].team = +v; render(); }
+  else if (d.launch) { const s = ui.sel[d.launch]; api(`/api/launch?uid=${d.launch}&dirty=${s.dirty}&team=${s.team}`); delete ui.sel[d.launch]; }
+  else if (d.cover) api(`/api/cover?i=${d.cover}`);
+  else if (d.plan) { const [n, r] = d.plan.split(':'); ui.panel = null; api(`/api/plan?n=${n}&rig=${r}`); }
+  else if (d.choose) { api(`/api/choose?i=${d.choose}`).then(() => { if (!S.scene && ui.overlays.length === 0 && S.story && S.story.progress <= 25 && !S.story.acted) { ui.panel = 'press'; render(); } }); }
+  else if (d.dismiss !== undefined) { ui.overlays.shift(); render(); }
+  else if (d.new !== undefined) { ui.title = true; render(); }
+  else if (d.pd) { ui.pick.d = +d.pd; render(); }
+  else if (d.pa) { ui.pick.a = +d.pa; render(); }
+  else if (d.start !== undefined) { ui.title = false; ui.overlays = []; ui.sel = {}; ui.panel = 'briefings'; mapKey = ''; api(`/api/new?d=${ui.pick.d}&a=${ui.pick.a}`); }
+  else if (d.move) api(`/api/move?i=${d.move}`);
+  else if (d.case) api(`/api/case?i=${d.case}`);
+  else if (d.congress) { const [m, a] = d.congress.split(':'); api(`/api/congress?m=${m}&a=${a}`); }
+  else if (d.unfilter !== undefined) { ui.filter = null; render(); }
+  else if (d.go) { e.preventDefault(); ui.panel = d.go; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (!S) return;
+  const n = +e.key;
+  if (ui.overlays.length && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ui.overlays.shift(); render(); return; }
+  if (S.setup || ui.title) return;
+  if (!ui.overlays.length && S.scene && n >= 1 && n <= S.scene.choices.length && S.scene.enabled[n - 1]) { api(`/api/choose?i=${n - 1}`); return; }
+  if (e.key === 'Escape' && ui.panel) { ui.panel = null; render(); }
+  if ((e.key === 'e' || e.key === 'E') && !S.scene && !ui.overlays.length && !S.ending) api('/api/end');
+});
+api('/api/state');
+}
+</script>
+</body>
+</html>

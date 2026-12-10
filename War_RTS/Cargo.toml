@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/war-core", "crates/war-cli", "crates/war-server"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+# House rule: this workspace has ZERO external crates.
+# `scripts/check-no-deps.sh` enforces it in CI.
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
+
+[workspace.lints.clippy]
+# Simulation code indexes parallel per-type / per-side arrays by number on purpose.
+needless_range_loop = "allow"

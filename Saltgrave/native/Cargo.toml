@@ -1,0 +1,20 @@
+[package]
+name = "saltgrave_native"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "saltgrave"
+path = "src/main.rs"
+
+[dependencies]
+sg_engine = { path = "../engine" }
+saltgrave = { path = "../game" }
+minifb = "0.29"
+cpal = { version = "0.18", optional = true }
+
+[features]
+# Sound out through the system's audio device. Build with --no-default-features for a silent
+# build with no audio libraries (e.g. Linux without the ALSA headers).
+default = ["audio"]
+audio = ["dep:cpal"]
